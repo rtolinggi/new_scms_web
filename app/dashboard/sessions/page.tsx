@@ -10,6 +10,12 @@ import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useState } from 'react';
 import { DeleteConfirmModal } from '@/components/modals/delete-confirm-modal';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 export default function SessionsPage() {
     const queryClient = useQueryClient();
@@ -37,20 +43,86 @@ export default function SessionsPage() {
         {
             accessorKey: 'id',
             header: 'Session ID',
-            cell: ({ row }) => <span className="font-mono text-xs">{row.getValue('id')}</span>
+            cell: ({ row }) => {
+                const value = row.getValue('id') as string;
+                return (
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span className="font-mono text-xs block truncate max-w-[200px]">
+                                    {value}
+                                </span>
+                            </TooltipTrigger>
+                            <TooltipContent side="right" className="max-w-[400px]">
+                                <p className="font-mono text-xs break-all">{value}</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                );
+            }
         },
         {
             accessorKey: 'device_info',
             header: 'Device Info',
+            cell: ({ row }) => {
+                const value = row.getValue('device_info') as string;
+                return (
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span className="block truncate max-w-[250px]">
+                                    {value}
+                                </span>
+                            </TooltipTrigger>
+                            <TooltipContent side="right" className="max-w-[400px]">
+                                <p>{value}</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                );
+            },
         },
         {
             accessorKey: 'ip_address',
             header: 'IP Address',
+            cell: ({ row }) => {
+                const value = row.getValue('ip_address') as string;
+                return (
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span className="block truncate max-w-[150px]">
+                                    {value}
+                                </span>
+                            </TooltipTrigger>
+                            <TooltipContent side="right">
+                                <p>{value}</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                );
+            },
         },
         {
             accessorKey: 'created_at',
             header: 'Created At',
-            cell: ({ row }) => new Date(row.getValue('created_at')).toLocaleString(),
+            cell: ({ row }) => {
+                const value = new Date(row.getValue('created_at')).toLocaleString();
+                return (
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span className="block truncate max-w-[180px]">
+                                    {value}
+                                </span>
+                            </TooltipTrigger>
+                            <TooltipContent side="right">
+                                <p>{value}</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                );
+            },
         },
         {
             id: 'actions',

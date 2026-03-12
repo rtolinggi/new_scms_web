@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
@@ -89,35 +89,37 @@ export function TopNavbar() {
     };
 
     return (
-        <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between border-b border-border/70 bg-card/75 px-4 backdrop-blur-md md:px-6">
-            <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary">
-                    <ShieldCheck className="h-4 w-4" />
+        <header className="sticky top-0 z-20 flex h-20 w-full items-center justify-between border-b border-border/70 bg-card/70 px-4 backdrop-blur-xl md:px-6">
+            <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(59,130,246,0.08),transparent_28%,transparent_72%,rgba(14,165,233,0.08))]" />
+            <div className="relative flex min-w-0 items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/12 text-primary shadow-inner ring-1 ring-primary/10">
+                    <ShieldCheck className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                    <h2 className="truncate text-sm font-semibold text-foreground md:text-base">{pageTitle}</h2>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground/80">SCMS workspace</p>
+                    <h2 className="truncate text-base font-semibold text-foreground md:text-lg">{pageTitle}</h2>
                     <p className="truncate text-xs text-muted-foreground">
                         {roleLabel} workspace
                     </p>
                 </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="relative flex items-center gap-2">
                 <ThemeToggle />
 
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="relative rounded-xl text-muted-foreground hover:bg-muted/70">
+                        <Button variant="ghost" size="icon" className="relative rounded-2xl border border-transparent text-muted-foreground transition-all hover:border-border hover:bg-muted/70 hover:text-foreground">
                             <Bell className="h-5 w-5" />
                             {unreadCount > 0 && (
                                 <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-destructive animate-pulse-soft"></span>
                             )}
                         </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-80 p-0" align="end">
+                    <DropdownMenuContent className="w-80 overflow-hidden rounded-2xl border-border/70 p-0 shadow-xl" align="end">
                         <div className="flex items-center justify-between border-b px-4 py-3">
                             <DropdownMenuLabel className="p-0 text-sm font-semibold">Notifications</DropdownMenuLabel>
-                            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={markAllRead}>
+                            <Button variant="ghost" size="sm" className="h-7 rounded-xl text-xs" onClick={markAllRead}>
                                 Mark all read
                             </Button>
                         </div>
@@ -141,11 +143,11 @@ export function TopNavbar() {
 
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="relative h-9 w-9 rounded-xl text-muted-foreground hover:bg-muted/70">
+                        <Button variant="ghost" className="relative h-10 w-10 rounded-2xl border border-transparent text-muted-foreground transition-all hover:border-border hover:bg-muted/70 hover:text-foreground">
                             <UserCircle className="h-7 w-7 text-foreground" />
                         </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-56" align="end">
+                    <DropdownMenuContent className="w-56 rounded-2xl border-border/70 shadow-xl" align="end">
                         <DropdownMenuLabel className="font-normal">
                             <div className="flex flex-col space-y-1">
                                 <p className="text-sm font-medium leading-none">{user?.name}</p>
@@ -185,7 +187,7 @@ function NotificationRow({
         <button
             type="button"
             onClick={() => onMarkRead(item.id)}
-            className={`w-full border-b px-4 py-3 text-left transition-colors ${isRead ? 'bg-transparent' : 'bg-primary/5 hover:bg-primary/10'}`}
+            className={`w-full border-b px-4 py-3 text-left transition-colors ${isRead ? 'bg-transparent hover:bg-muted/35' : 'bg-primary/5 hover:bg-primary/10'}`}
         >
             <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">

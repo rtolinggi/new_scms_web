@@ -32,6 +32,11 @@ export const dashboardAccessRules: AccessRule[] = [
   },
   { path: "/dashboard/cases", match: "prefix", permissions: ["case.read"] },
   {
+    path: "/dashboard/assign-case-number",
+    match: "prefix",
+    permissions: ["case.assign-number"],
+  },
+  {
     path: "/dashboard/visit-plans",
     match: "prefix",
     permissions: ["visit.read"],
@@ -125,6 +130,12 @@ export const dashboardNavItems: Array<{ title: string; items: NavItem[] }> = [
         href: "/dashboard/cases",
         icon: "Briefcase",
         permissions: ["case.read"],
+      },
+      {
+        title: "Assign Case Number",
+        href: "/dashboard/assign-case-number",
+        icon: "FileText",
+        permissions: ["case.assign-number"],
       },
       {
         title: "Visit Plans",

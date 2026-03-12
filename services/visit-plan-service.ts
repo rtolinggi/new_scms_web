@@ -1,5 +1,7 @@
-import { api } from '@/lib/api';
+﻿import { api } from '@/lib/api';
 import type {
+    BulkCreateVisitPlanRequest,
+    BulkCreateVisitPlanResult,
     CreateVisitPlanRequest,
     UpdateVisitStatusRequest,
     VisitPlanDetailResponse,
@@ -37,6 +39,11 @@ export const visitPlanService = {
 
     createVisitPlan: async (payload: CreateVisitPlanRequest): Promise<{ success: boolean; message?: string; data?: { visit_plan_id: string } }> => {
         const response = await api.post('/visit-plans', payload);
+        return response.data;
+    },
+
+    createVisitPlansBulk: async (payload: BulkCreateVisitPlanRequest): Promise<{ success: boolean; message?: string; data?: { results: BulkCreateVisitPlanResult[] } }> => {
+        const response = await api.post('/visit-plans/bulk', payload);
         return response.data;
     },
 

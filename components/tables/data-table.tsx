@@ -1,10 +1,11 @@
-'use client';
+﻿'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
     ColumnDef,
     ColumnFiltersState,
     PaginationState,
+    RowSelectionState,
     SortingState,
     VisibilityState,
     type Updater,
@@ -43,6 +44,11 @@ import {
 } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 
+type TableColumnMeta = {
+    headerClassName?: string;
+    cellClassName?: string;
+};
+
 interface DataTableProps<TData, TValue> {
     columns: ColumnDef<TData, TValue>[];
     data: TData[];
@@ -53,6 +59,11 @@ interface DataTableProps<TData, TValue> {
     manualPagination?: boolean;
     totalRows?: number;
     initialColumnVisibility?: VisibilityState;
+    rowSelection?: RowSelectionState;
+    onRowSelectionChange?: (updater: Updater<RowSelectionState>) => void;
+    enableRowSelection?: boolean;
+    getRowId?: (originalRow: TData, index: number, parent?: unknown) => string;
+    toolbarSlot?: React.ReactNode;
 }
 
 export function DataTable<TData, TValue>({
@@ -65,6 +76,11 @@ export function DataTable<TData, TValue>({
     manualPagination = false,
     totalRows,
     initialColumnVisibility,
+    rowSelection,
+    onRowSelectionChange,
+    enableRowSelection = false,
+    getRowId,
+    toolbarSlot,
 }: DataTableProps<TData, TValue>) {
     const [sorting, setSorting] = useState<SortingState>([]);
     const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -74,26 +90,34 @@ export function DataTable<TData, TValue>({
         pageIndex: 0,
         pageSize: 10,
     });
+    const [internalRowSelection, setInternalRowSelection] = useState<RowSelectionState>({});
 
     const resolvedPagination = pagination ?? internalPagination;
     const handlePaginationChange = onPaginationChange ?? setInternalPagination;
+    const resolvedRowSelection = rowSelection ?? internalRowSelection;
+    const handleRowSelectionChange = onRowSelectionChange ?? setInternalRowSelection;
+
+    const tableColumns = useMemo(() => columns, [columns]);
 
     // eslint-disable-next-line react-hooks/incompatible-library
     const table = useReactTable({
         data,
-        columns,
+        columns: tableColumns,
         state: {
             sorting,
             columnFilters,
             columnVisibility,
             globalFilter,
             pagination: resolvedPagination,
+            rowSelection: resolvedRowSelection,
         },
+        enableRowSelection,
         onSortingChange: setSorting,
         onColumnFiltersChange: setColumnFilters,
         onColumnVisibilityChange: setColumnVisibility,
         onGlobalFilterChange: setGlobalFilter,
         onPaginationChange: handlePaginationChange,
+        onRowSelectionChange: handleRowSelectionChange,
         getCoreRowModel: getCoreRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
@@ -101,30 +125,34 @@ export function DataTable<TData, TValue>({
         manualPagination,
         pageCount,
         globalFilterFn: 'includesString',
+        getRowId,
     });
 
     return (
         <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="relative w-full sm:max-w-sm">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                        value={globalFilter}
-                        onChange={(event) => setGlobalFilter(event.target.value)}
-                        placeholder={searchPlaceholder}
-                        className="pl-9"
-                    />
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+                    <div className="relative w-full sm:max-w-sm">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            value={globalFilter}
+                            onChange={(event) => setGlobalFilter(event.target.value)}
+                            placeholder={searchPlaceholder}
+                            className="h-10 rounded-2xl border-border/70 bg-background/75 pl-9 shadow-sm"
+                        />
+                    </div>
+                    {toolbarSlot}
                 </div>
 
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="outline" className="gap-2">
+                        <Button variant="outline" className="gap-2 rounded-2xl border-border/70 bg-background/75 shadow-sm">
                             <SlidersHorizontal className="h-4 w-4" />
                             Columns
                             <ChevronDown className="h-4 w-4" />
                         </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuContent align="end" className="w-48 rounded-2xl">
                         {table
                             .getAllColumns()
                             .filter((column) => column.getCanHide())
@@ -144,30 +172,33 @@ export function DataTable<TData, TValue>({
                 </DropdownMenu>
             </div>
 
-            <div className="rounded-xl border bg-card shadow-sm">
+            <div className="overflow-hidden text-center rounded-[24px] border border-border/70 bg-[linear-gradient(180deg,hsla(var(--card),0.96),hsla(var(--card),0.92))] shadow-[0_18px_55px_rgba(15,23,42,0.08)] backdrop-blur-sm">
                 <Table>
-                    <TableHeader>
+                    <TableHeader className="bg-muted/35 backdrop-blur-sm">
                         {table.getHeaderGroups().map((headerGroup) => (
-                            <TableRow key={headerGroup.id}>
-                                {headerGroup.headers.map((header) => (
-                                    <TableHead key={header.id} className="h-11">
-                                        {header.isPlaceholder ? null : (
-                                            <button
-                                                className={cn(
-                                                    'flex items-center gap-2 text-left font-semibold',
-                                                    header.column.getCanSort() ? 'cursor-pointer select-none' : ''
-                                                )}
-                                                onClick={header.column.getToggleSortingHandler()}
-                                            >
-                                                {flexRender(header.column.columnDef.header, header.getContext())}
-                                                {{
-                                                    asc: <ChevronDown className="h-4 w-4 rotate-180 text-muted-foreground" />,
-                                                    desc: <ChevronDown className="h-4 w-4 text-muted-foreground" />,
-                                                }[header.column.getIsSorted() as string] ?? null}
-                                            </button>
-                                        )}
-                                    </TableHead>
-                                ))}
+                            <TableRow key={headerGroup.id} className="border-border/70 hover:bg-transparent">
+                                {headerGroup.headers.map((header) => {
+                                    const meta = header.column.columnDef.meta as TableColumnMeta | undefined;
+                                    return (
+                                        <TableHead key={header.id} className={cn('h-12 px-4 pt-3.5 text-xs uppercase tracking-[0.16em] text-muted-foreground', meta?.headerClassName)}>
+                                            {header.isPlaceholder ? null : (
+                                                <button
+                                                    className={cn(
+                                                        'min-w-0 whitespace-normal break-words flex items-start gap-2 text-left font-semibold',
+                                                        header.column.getCanSort() ? 'cursor-pointer select-none' : ''
+                                                    )}
+                                                    onClick={header.column.getToggleSortingHandler()}
+                                                >
+                                                    {flexRender(header.column.columnDef.header, header.getContext())}
+                                                    {{
+                                                        asc: <ChevronDown className="h-4 w-4 rotate-180 text-muted-foreground" />,
+                                                        desc: <ChevronDown className="h-4 w-4 text-muted-foreground" />,
+                                                    }[header.column.getIsSorted() as string] ?? null}
+                                                </button>
+                                            )}
+                                        </TableHead>
+                                    );
+                                })}
                             </TableRow>
                         ))}
                     </TableHeader>
@@ -175,17 +206,20 @@ export function DataTable<TData, TValue>({
                     <TableBody>
                         {table.getRowModel().rows.length > 0 ? (
                             table.getRowModel().rows.map((row) => (
-                                <TableRow key={row.id} className="hover:bg-muted/40 transition-colors">
-                                    {row.getVisibleCells().map((cell) => (
-                                        <TableCell key={cell.id}>
-                                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                                        </TableCell>
-                                    ))}
+                                <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'} className="border-border/60 hover:bg-muted/35">
+                                    {row.getVisibleCells().map((cell) => {
+                                        const meta = cell.column.columnDef.meta as TableColumnMeta | undefined;
+                                        return (
+                                            <TableCell key={cell.id} className={cn('px-4 py-3.5 text-start align-top', meta?.cellClassName)}>
+                                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                            </TableCell>
+                                        );
+                                    })}
                                 </TableRow>
                             ))
                         ) : (
                             <TableRow>
-                                <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
+                                <TableCell colSpan={columns.length} className="h-24 text-muted-foreground">
                                     No results found.
                                 </TableCell>
                             </TableRow>
@@ -207,6 +241,7 @@ export function DataTable<TData, TValue>({
                     <Button
                         variant="outline"
                         size="icon"
+                        className="rounded-2xl border-border/70 bg-background/75"
                         onClick={() => table.setPageIndex(0)}
                         disabled={!table.getCanPreviousPage()}
                     >
@@ -215,6 +250,7 @@ export function DataTable<TData, TValue>({
                     <Button
                         variant="outline"
                         size="icon"
+                        className="rounded-2xl border-border/70 bg-background/75"
                         onClick={() => table.previousPage()}
                         disabled={!table.getCanPreviousPage()}
                     >
@@ -226,6 +262,7 @@ export function DataTable<TData, TValue>({
                     <Button
                         variant="outline"
                         size="icon"
+                        className="rounded-2xl border-border/70 bg-background/75"
                         onClick={() => table.nextPage()}
                         disabled={!table.getCanNextPage()}
                     >
@@ -234,6 +271,7 @@ export function DataTable<TData, TValue>({
                     <Button
                         variant="outline"
                         size="icon"
+                        className="rounded-2xl border-border/70 bg-background/75"
                         onClick={() => table.setPageIndex(table.getPageCount() - 1)}
                         disabled={!table.getCanNextPage()}
                     >
@@ -244,4 +282,7 @@ export function DataTable<TData, TValue>({
         </div>
     );
 }
+
+
+
 

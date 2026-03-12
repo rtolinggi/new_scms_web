@@ -13,6 +13,9 @@ export interface CaseItem {
     id: string;
     task_id: string;
     case_number?: string | null;
+    user_id?: string | null;
+    listing_id?: string | null;
+    home_address?: string | null;
     status: CaseStatus;
     assigned_investigator?: string | null;
     investigator_name?: string | null;
@@ -48,4 +51,23 @@ export interface CaseDetailResponse {
 
 export interface AssignCaseNumberRequest {
     case_number: string;
+}
+
+export interface AssignCaseNumberImportResult {
+    user_id: string;
+    listing_id: string;
+    case_number: string;
+    success: boolean;
+    message: string;
+}
+
+export interface AssignCaseNumberImportResponse {
+    success: boolean;
+    message: string;
+    data: {
+        total_rows: number;
+        success_count: number;
+        failed_count: number;
+        results: AssignCaseNumberImportResult[];
+    };
 }

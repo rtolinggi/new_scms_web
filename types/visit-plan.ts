@@ -1,4 +1,4 @@
-export type VisitType = 'HOME' | 'WORK' | 'SHOP' | 'OTHER';
+﻿export type VisitType = 'HOME' | 'WORK' | 'SHOP' | 'OTHER';
 export type VisitStatus = 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
 export interface VisitPlan {
@@ -38,6 +38,21 @@ export interface CreateVisitPlanRequest {
     visit_type: VisitType;
     visit_date: string;
     address: string;
+}
+
+export interface BulkCreateVisitPlanRequest {
+    case_ids: string[];
+    visit_type: VisitType;
+    visit_date: string;
+    address?: string;
+}
+
+export interface BulkCreateVisitPlanResult {
+    case_id: string;
+    visit_plan_id?: string;
+    address?: string;
+    success: boolean;
+    message?: string;
 }
 
 export interface UpdateVisitStatusRequest {

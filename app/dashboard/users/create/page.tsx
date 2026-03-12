@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { userService } from '@/services/user-service';
@@ -39,6 +39,7 @@ type CreateUserValues = z.infer<typeof createUserSchema>;
 
 export default function CreateUserPage() {
     const router = useRouter();
+    const queryClient = useQueryClient();
 
     const { data: rolesResponse } = useQuery({
         queryKey: ['roles'],
@@ -60,6 +61,7 @@ export default function CreateUserPage() {
     const mutation = useMutation({
         mutationFn: (values: CreateUserValues) => userService.createUser(values),
         onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['users'] });
             toast.success('User created successfully');
             router.push('/dashboard/users');
         },

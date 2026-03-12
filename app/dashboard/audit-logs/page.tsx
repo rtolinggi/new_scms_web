@@ -22,9 +22,9 @@ export default function AuditLogsPage() {
                 const dateRaw = row.getValue('created_at') as string;
                 if (!dateRaw) return <span>-</span>;
                 return (
-                    <div className="flex items-center text-sm whitespace-nowrap">
+                    <div className="flex items-start gap-2 text-sm">
                         <Clock className="mr-2 h-3 w-3 text-muted-foreground" />
-                        {format(new Date(dateRaw), 'MMM d, yyyy HH:mm:ss')}
+                        <span>{format(new Date(dateRaw), 'MMM d, yyyy HH:mm:ss')}</span>
                     </div>
                 );
             }
@@ -116,3 +116,4 @@ export default function AuditLogsPage() {
         </div>
     );
 }
+

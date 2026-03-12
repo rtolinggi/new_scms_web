@@ -365,7 +365,7 @@ function MasterResultSection({
         rows={data.map((item) => [
           item.code,
           item.name,
-          <span className="block max-w-[260px] truncate" title={item.description || "-"}>{item.description || "-"}</span>,
+          <span key={`${item.id}-description`} className="block max-w-[260px] truncate" title={item.description || "-"}>{item.description || "-"}</span>,
           item.is_active ? "Yes" : "No",
           <ActionButtons key={item.id} onEdit={() => onEdit(item)} onDelete={() => onDelete(item.id)} />,
         ])}
@@ -396,11 +396,16 @@ function SectionCard({ title, description, onAdd, loading, error, children }: { 
 function SimpleTable({ headers, rows }: { headers: string[]; rows: Array<Array<ReactNode>> }) {
   return (
     <div className="rounded-xl border overflow-hidden">
-      <Table className="w-full table-fixed">
+      <Table className="w-full">
         <TableHeader>
           <TableRow>
             {headers.map((h, idx) => (
-              <TableHead key={h} className={idx === 2 ? "w-[34%]" : idx === headers.length - 1 ? "w-[120px]" : ""}>{h}</TableHead>
+              <TableHead
+                key={h}
+                className={idx === 2 ? "w-[34%] min-w-[220px]" : idx === headers.length - 1 ? "w-[120px]" : ""}
+              >
+                {h}
+              </TableHead>
             ))}
           </TableRow>
         </TableHeader>
@@ -431,6 +436,8 @@ function MasterResultForm({ form, setForm }: { form: MasterResultPayload; setFor
     </div>
   );
 }
+
+
 
 
 

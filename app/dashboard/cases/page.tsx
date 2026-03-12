@@ -1,6 +1,6 @@
-'use client';
+﻿'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ColumnDef, PaginationState } from '@tanstack/react-table';
 import { ArrowRight, Filter } from 'lucide-react';
@@ -95,10 +95,10 @@ function getActionConfig(
         const enabled = permissions.canVisitPlan;
         return {
             label: 'Update Plan Visit',
-            href: `/dashboard/visit-plans?case_id=${caseItem.id}&open_create=1&readonly_case=1`,
+            href: `/dashboard/visit-plans?tab=visit-list&case_id=${caseItem.id}`,
             enabled,
             reason: enabled
-                ? 'Case masih INVESTIGATION dan visit belum selesai. Update/lanjutkan Visit Plan dulu.'
+                ? 'Case masih INVESTIGATION dan visit belum selesai. Lanjutkan dari Visit Plan List.'
                 : 'Kamu belum punya permission untuk membuat atau mengubah Visit Plan.',
         };
     }
@@ -117,34 +117,36 @@ function getActionConfig(
 export default function CasesPage() {
     const { user, hasRole, hasPermission } = useAuthStore();
     const isInvestigator = hasRole('INVESTIGATOR');
-    const permissions = {
-        canVisitPlan: hasPermission('visit.create') || hasPermission('visit.update'),
-        canCreateReport: hasPermission('investigation.create'),
-        canReadReport: hasPermission('investigation.read'),
-        canReadCase: hasPermission('case.read'),
-    };
+    const investigatorId = isInvestigator ? user?.id : undefined;
+
+    const permissions = useMemo(
+        () => ({
+            canVisitPlan: hasPermission('visit.create') || hasPermission('visit.update'),
+            canCreateReport: hasPermission('investigation.create'),
+            canReadReport: hasPermission('investigation.read'),
+            canReadCase: hasPermission('case.read'),
+        }),
+        [hasPermission]
+    );
 
     const [filters, setFilters] = useState<CaseFilters>({
         page: 1,
         limit: 10,
-        investigator_id: isInvestigator ? user?.id : undefined,
+        investigator_id: investigatorId,
     });
 
-    useEffect(() => {
-        if (!isInvestigator) {
-            return;
-        }
-
-        setFilters((prev) => ({
-            ...prev,
-            investigator_id: user?.id,
-            page: 1,
-        }));
-    }, [isInvestigator, user?.id]);
+    const resolvedFilters = useMemo<CaseFilters>(
+        () => ({
+            ...filters,
+            investigator_id: isInvestigator ? investigatorId : filters.investigator_id,
+        }),
+        [filters, investigatorId, isInvestigator]
+    );
 
     const { data, isLoading, error } = useQuery({
-        queryKey: ['cases', filters],
-        queryFn: () => caseService.getCases(filters),
+        queryKey: ['cases', resolvedFilters],
+        queryFn: () => caseService.getCases(resolvedFilters),
+        enabled: !isInvestigator || !!investigatorId,
     });
 
     const { data: investigatorUsers } = useQuery({
@@ -164,6 +166,7 @@ export default function CasesPage() {
             {
                 accessorKey: 'case_number',
                 header: 'Case Number',
+                meta: { headerClassName: 'w-[170px]', cellClassName: 'w-[170px]' },
                 cell: ({ row }) => (
                     <span className="font-mono text-sm">
                         {row.original.case_number || 'UNASSIGNED'}
@@ -173,11 +176,13 @@ export default function CasesPage() {
             {
                 accessorKey: 'status',
                 header: 'Status',
+                meta: { headerClassName: 'w-[150px]', cellClassName: 'w-[150px]' },
                 cell: ({ row }) => <StatusBadge status={row.original.status} />,
             },
             {
                 id: 'visit_status',
                 header: 'Visit',
+                meta: { headerClassName: 'w-[140px]', cellClassName: 'w-[140px]' },
                 cell: ({ row }) => {
                     const status = row.original.latest_visit_status;
                     if (!status) {
@@ -189,6 +194,7 @@ export default function CasesPage() {
             {
                 id: 'report_status',
                 header: 'Report',
+                meta: { headerClassName: 'w-[150px]', cellClassName: 'w-[150px]' },
                 cell: ({ row }) => {
                     if (!row.original.report_status) {
                         return <Badge variant="outline">Not Created</Badge>;
@@ -199,13 +205,14 @@ export default function CasesPage() {
             {
                 id: 'investigator',
                 header: 'Investigator',
+                meta: { headerClassName: 'w-[240px]', cellClassName: 'w-[240px]' },
                 cell: ({ row }) => (
-                    <div className="flex flex-col">
-                        <span className="font-medium">
+                    <div className="flex max-w-[220px] flex-col">
+                        <span className="truncate font-medium" title={row.original.investigator_name || 'Unassigned'}>
                             {row.original.investigator_name || 'Unassigned'}
                         </span>
-                        <span className="text-xs text-muted-foreground">
-                            {row.original.investigator_email || row.original.assigned_investigator || ''}
+                        <span className="truncate text-xs text-muted-foreground" title={row.original.investigator_email || row.original.assigned_investigator || ''}>
+                            {row.original.investigator_email || row.original.assigned_investigator || '-'}
                         </span>
                     </div>
                 ),
@@ -213,12 +220,14 @@ export default function CasesPage() {
             {
                 accessorKey: 'created_at',
                 header: 'Created At',
+                meta: { headerClassName: 'w-[140px]', cellClassName: 'w-[140px]' },
                 cell: ({ row }) => new Date(row.original.created_at).toLocaleDateString(),
             },
             {
                 id: 'actions',
                 header: 'Actions',
                 enableSorting: false,
+                meta: { headerClassName: 'w-[220px]', cellClassName: 'w-[220px]' },
                 cell: ({ row }) => {
                     const action = getActionConfig(row.original, permissions);
 
@@ -227,15 +236,15 @@ export default function CasesPage() {
                             <TooltipTrigger asChild>
                                 <span className="inline-flex">
                                     {action.enabled ? (
-                                        <Button variant="outline" size="sm" asChild>
+                                        <Button variant="outline" size="sm" className="rounded-2xl" asChild>
                                             <Link href={action.href}>
-                                                <ArrowRight className="h-4 w-4 mr-1" />
+                                                <ArrowRight className="mr-1 h-4 w-4" />
                                                 {action.label}
                                             </Link>
                                         </Button>
                                     ) : (
-                                        <Button variant="outline" size="sm" disabled>
-                                            <ArrowRight className="h-4 w-4 mr-1" />
+                                        <Button variant="outline" size="sm" className="rounded-2xl" disabled>
+                                            <ArrowRight className="mr-1 h-4 w-4" />
                                             {action.label}
                                         </Button>
                                     )}
@@ -253,8 +262,8 @@ export default function CasesPage() {
     const handlePaginationChange = (updater: PaginationState | ((prev: PaginationState) => PaginationState)) => {
         const next = typeof updater === 'function'
             ? updater({
-                pageIndex: (filters.page ?? 1) - 1,
-                pageSize: filters.limit ?? 10,
+                pageIndex: (resolvedFilters.page ?? 1) - 1,
+                pageSize: resolvedFilters.limit ?? 10,
             })
             : updater;
         setFilters((prev) => ({
@@ -284,7 +293,7 @@ export default function CasesPage() {
         setFilters({
             page: 1,
             limit: 10,
-            investigator_id: isInvestigator ? user?.id : undefined,
+            investigator_id: investigatorId,
         });
     };
 
@@ -293,7 +302,7 @@ export default function CasesPage() {
             <div className="space-y-6">
                 <div>
                     <h1 className="text-3xl font-bold tracking-tight">Case Monitoring</h1>
-                    <p className="text-muted-foreground mt-2">
+                    <p className="mt-2 text-muted-foreground">
                         Track all cases created from approved mappings.
                     </p>
                 </div>
@@ -308,8 +317,8 @@ export default function CasesPage() {
                     <CardContent>
                         <div className={`grid gap-4 ${isInvestigator ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
                             <div>
-                                <Select value={filters.status || 'all'} onValueChange={handleStatusChange}>
-                                    <SelectTrigger>
+                                <Select value={resolvedFilters.status || 'all'} onValueChange={handleStatusChange}>
+                                    <SelectTrigger className="rounded-2xl">
                                         <SelectValue placeholder="All Statuses" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -325,8 +334,8 @@ export default function CasesPage() {
 
                             {!isInvestigator && (
                                 <div>
-                                    <Select value={filters.investigator_id || 'all'} onValueChange={handleInvestigatorChange}>
-                                        <SelectTrigger>
+                                    <Select value={resolvedFilters.investigator_id || 'all'} onValueChange={handleInvestigatorChange}>
+                                        <SelectTrigger className="rounded-2xl">
                                             <SelectValue placeholder="All Investigators" />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -344,7 +353,7 @@ export default function CasesPage() {
                             <div className="flex items-end">
                                 <Button
                                     variant="outline"
-                                    className="w-full"
+                                    className="w-full rounded-2xl"
                                     onClick={handleResetFilters}
                                 >
                                     Reset Filters
@@ -367,14 +376,14 @@ export default function CasesPage() {
                         )}
 
                         {error && (
-                            <div className="text-destructive py-8 text-center">
+                            <div className="py-8 text-center text-destructive">
                                 Failed to load cases. Please try again.
                             </div>
                         )}
 
                         {!isLoading && !error && cases.length === 0 && (
                             <div className="flex flex-col items-center justify-center py-8">
-                                <Filter className="h-12 w-12 text-muted-foreground mb-4" />
+                                <Filter className="mb-4 h-12 w-12 text-muted-foreground" />
                                 <p className="text-muted-foreground">No cases found</p>
                             </div>
                         )}
@@ -385,8 +394,8 @@ export default function CasesPage() {
                                 data={cases}
                                 searchPlaceholder="Search case number..."
                                 pagination={{
-                                    pageIndex: (filters.page ?? 1) - 1,
-                                    pageSize: filters.limit ?? 10,
+                                    pageIndex: (resolvedFilters.page ?? 1) - 1,
+                                    pageSize: resolvedFilters.limit ?? 10,
                                 }}
                                 onPaginationChange={handlePaginationChange}
                                 pageCount={pagination?.total_pages}

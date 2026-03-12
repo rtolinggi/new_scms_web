@@ -1,5 +1,6 @@
 import { api } from '@/lib/api';
 import type {
+    AssignCaseNumberImportResponse,
     AssignCaseNumberRequest,
     CaseDetailResponse,
     CaseListResponse,
@@ -13,6 +14,7 @@ export interface CaseFilters {
     investigator_id?: string;
     ready_for_report?: boolean;
     without_visit?: boolean;
+    without_case_number?: boolean;
 }
 
 export const caseService = {
@@ -25,8 +27,10 @@ export const caseService = {
         if (filters?.investigator_id) params.append('investigator_id', filters.investigator_id);
         if (filters?.ready_for_report) params.append('ready_for_report', 'true');
         if (filters?.without_visit) params.append('without_visit', 'true');
+        if (filters?.without_case_number) params.append('without_case_number', 'true');
 
-        const response = await api.get<CaseListResponse>(`/cases?${params.toString()}`);
+        const queryString = params.toString();
+        const response = await api.get<CaseListResponse>(queryString ? `/cases?${queryString}` : '/cases');
         return response.data;
     },
 
@@ -37,6 +41,18 @@ export const caseService = {
 
     assignCaseNumber: async (id: string, payload: AssignCaseNumberRequest): Promise<{ success: boolean; message?: string }> => {
         const response = await api.post(`/cases/${id}/assign-case-number`, payload);
+        return response.data;
+    },
+
+    importAssignCaseNumbers: async (file: File): Promise<AssignCaseNumberImportResponse> => {
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const response = await api.post<AssignCaseNumberImportResponse>('/cases/assign-case-number/import', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
         return response.data;
     },
 };

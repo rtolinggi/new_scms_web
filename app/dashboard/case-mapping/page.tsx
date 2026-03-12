@@ -216,23 +216,26 @@ export default function CaseMappingPage() {
           onCheckedChange={() => handleSelectTask(row.original.id)}
         />
       ),
+      size: 50,
     },
-    { accessorKey: "user_id", header: "User ID", enableHiding: false },
-    { accessorKey: "listing_id", header: "Listing ID", enableHiding: false },
-    { accessorKey: "district", header: "District", enableHiding: false },
-    { accessorKey: "case_type", header: "Case Type", enableHiding: false },
+    { accessorKey: "user_id", header: "User ID", enableHiding: false, size: 100 },
+    { accessorKey: "listing_id", header: "Listing ID", enableHiding: false, size: 120 },
+    { accessorKey: "district", header: "District", enableHiding: false, size: 120 },
+    { accessorKey: "case_type", header: "Case Type", enableHiding: false, size: 140 },
     {
       accessorKey: "case_level",
       header: "Case Level",
       enableHiding: false,
+      size: 100,
       cell: ({ row }) => <CaseLevelBadge level={row.original.case_level} />,
     },
     {
       accessorKey: "home_address",
       header: "Home Address",
       enableHiding: false,
+      size: 200,
       cell: ({ row }) => (
-        <div className="max-w-[240px] truncate" title={row.original.home_address || "-"}>
+        <div className="max-w-[180px] truncate" title={row.original.home_address || "-"}>
           {row.original.home_address || "-"}
         </div>
       ),
@@ -241,6 +244,7 @@ export default function CaseMappingPage() {
       accessorKey: "status",
       header: "Status",
       enableHiding: false,
+      size: 100,
       cell: () => (
         <Badge variant="default" className="text-xs bg-green-600">
           Available
@@ -252,6 +256,7 @@ export default function CaseMappingPage() {
       header: "Action",
       enableSorting: false,
       enableHiding: false,
+      size: 120,
       cell: ({ row }) => (
         <Link href={`/dashboard/case-mapping/tasks/${row.original.id}`}>
           <Button variant="outline" size="sm">
@@ -261,73 +266,82 @@ export default function CaseMappingPage() {
         </Link>
       ),
     },
-    { accessorKey: "area", header: "Area" },
-    { accessorKey: "pro_name", header: "Pro Name" },
-    { accessorKey: "case_creator", header: "Case Creator" },
-    { accessorKey: "creator_dept", header: "Creator Dept" },
-    { accessorKey: "create_week", header: "Create Week" },
-    { accessorKey: "create_date", header: "Create Date" },
-    { accessorKey: "case_source", header: "Case Source" },
-    { accessorKey: "province", header: "Province" },
-    { accessorKey: "city", header: "City" },
-    { accessorKey: "shopidlimit", header: "Shop ID Limit" },
-    { accessorKey: "salesidlimit", header: "Sales ID Limit" },
-    { accessorKey: "shopidlist", header: "Shop ID List" },
-    { accessorKey: "salesidlist", header: "Sales ID List" },
-    { accessorKey: "shop_status", header: "Shop Status" },
-    { accessorKey: "sales_status", header: "Sales Status" },
-    { accessorKey: "case_label", header: "Case Label" },
-    { accessorKey: "case_number", header: "Case Number" },
-    { accessorKey: "case_description", header: "Case Description" },
-    { accessorKey: "case_objective", header: "Case Objective" },
+    { accessorKey: "area", header: "Area", size: 100 },
+    { accessorKey: "pro_name", header: "Pro Name", size: 100 },
+    { accessorKey: "case_creator", header: "Case Creator", size: 120 },
+    { accessorKey: "creator_dept", header: "Creator Dept", size: 120 },
+    { accessorKey: "create_week", header: "Create Week", size: 100 },
+    { accessorKey: "create_date", header: "Create Date", size: 120 },
+    { accessorKey: "case_source", header: "Case Source", size: 120 },
+    { accessorKey: "province", header: "Province", size: 120 },
+    { accessorKey: "city", header: "City", size: 120 },
+    { accessorKey: "shopidlimit", header: "Shop ID Limit", size: 100 },
+    { accessorKey: "salesidlimit", header: "Sales ID Limit", size: 100 },
+    { accessorKey: "shopidlist", header: "Shop ID List", size: 150 },
+    { accessorKey: "salesidlist", header: "Sales ID List", size: 150 },
+    { accessorKey: "shop_status", header: "Shop Status", size: 100 },
+    { accessorKey: "sales_status", header: "Sales Status", size: 100 },
+    { accessorKey: "case_label", header: "Case Label", size: 120 },
+    { accessorKey: "case_number", header: "Case Number", size: 120 },
+    { accessorKey: "case_description", header: "Case Description", size: 200 },
+    { accessorKey: "case_objective", header: "Case Objective", size: 200 },
     {
       accessorKey: "if_sales_violation",
       header: "If Sales Violation",
       cell: ({ row }) => (row.original.if_sales_violation ? "Yes" : "No"),
+      size: 120,
     },
     {
       accessorKey: "if_pos_violation",
       header: "If POS Violation",
       cell: ({ row }) => (row.original.if_pos_violation ? "Yes" : "No"),
+      size: 120,
     },
     {
       accessorKey: "need_statement_letter",
       header: "Need Statement Letter",
       cell: ({ row }) => (row.original.need_statement_letter ? "Yes" : "No"),
+      size: 140,
     },
     {
       accessorKey: "need_work_place_check",
       header: "Need Work Place Check",
       cell: ({ row }) => (row.original.need_work_place_check ? "Yes" : "No"),
+      size: 150,
     },
     {
       accessorKey: "need_home_address_check",
       header: "Need Home Address Check",
       cell: ({ row }) => (row.original.need_home_address_check ? "Yes" : "No"),
+      size: 160,
     },
     {
       accessorKey: "need_pos_check",
       header: "Need POS Check",
       cell: ({ row }) => (row.original.need_pos_check ? "Yes" : "No"),
+      size: 120,
     },
     {
       accessorKey: "need_ktp_dukcapil_check",
       header: "Need KTP Dukcapil Check",
       cell: ({ row }) => (row.original.need_ktp_dukcapil_check ? "Yes" : "No"),
+      size: 150,
     },
-    { accessorKey: "ktp_address", header: "KTP Address" },
-    { accessorKey: "work_address", header: "Work Address" },
-    { accessorKey: "mobile", header: "Mobile" },
-    { accessorKey: "import_batch", header: "Import Batch" },
+    { accessorKey: "ktp_address", header: "KTP Address", size: 150 },
+    { accessorKey: "work_address", header: "Work Address", size: 150 },
+    { accessorKey: "mobile", header: "Mobile", size: 120 },
+    { accessorKey: "import_batch", header: "Import Batch", size: 100 },
     {
       accessorKey: "import_date",
       header: "Import Date",
       cell: ({ row }) => formatDateTime(row.original.import_date),
+      size: 140,
     },
     {
       accessorKey: "lead_security_name",
       header: "Lead Security",
       cell: ({ row }) => row.original.lead_security_name || "-",
+      size: 140,
     },
   ];
 

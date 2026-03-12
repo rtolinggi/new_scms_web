@@ -52,7 +52,7 @@ export default function UsersPage() {
             header: 'Email',
         },
         {
-            accessorKey: 'department',
+            accessorKey: 'roles',
             header: 'Department',
         },
         {

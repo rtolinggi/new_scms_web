@@ -1,6 +1,6 @@
-"use client";
+﻿"use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/store/auth-store";
@@ -60,6 +60,14 @@ function canAccess(
   return permissionAllowed && roleAllowed;
 }
 
+function isNavItemMatch(pathname: string, href: string): boolean {
+  if (href === "/dashboard") {
+    return pathname === href;
+  }
+
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function SidebarNavigation() {
   const pathname = usePathname();
   const { hasPermission, hasRole, user } = useAuthStore();
@@ -73,11 +81,26 @@ export function SidebarNavigation() {
     }))
     .filter((group) => group.items.length > 0);
 
+  const activeHref = useMemo(() => {
+    const allItems = navGroups.flatMap((group) => group.items);
+    const matchingItems = allItems.filter((item) =>
+      isNavItemMatch(pathname, item.href),
+    );
+
+    if (matchingItems.length === 0) {
+      return null;
+    }
+
+    return matchingItems.sort((a, b) => b.href.length - a.href.length)[0].href;
+  }, [navGroups, pathname]);
+
   return (
-    <aside className="relative hidden h-full w-64 flex-col overflow-hidden rounded-2xl border border-sidebar-border/70 bg-sidebar/90 text-sidebar-foreground shadow-2xl backdrop-blur-md md:flex animate-slide-up-fade mr-2">
+    <aside className="relative mr-2 hidden h-full w-72 shrink-0 self-stretch flex-col overflow-hidden rounded-[28px] border border-sidebar-border/70 bg-sidebar/90 text-sidebar-foreground shadow-[0_24px_80px_rgba(15,23,42,0.18)] backdrop-blur-xl md:flex animate-slide-up-fade">
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),transparent_22%,transparent_80%,rgba(14,165,233,0.08))]" />
       <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-primary/20 blur-2xl" />
+      <div className="pointer-events-none absolute bottom-12 left-0 h-32 w-32 rounded-full bg-cyan-400/10 blur-3xl" />
       <div className="relative flex h-16 items-center border-b border-sidebar-border/70 px-5">
-        <div className="mr-3 rounded-xl bg-primary/15 p-2.5 shadow-inner">
+        <div className="mr-3 rounded-2xl bg-primary/15 p-2.5 shadow-inner ring-1 ring-white/15">
           <Shield className="h-5 w-5 text-sidebar-primary" />
         </div>
         <div>
@@ -90,19 +113,19 @@ export function SidebarNavigation() {
         </div>
       </div>
 
-      <div className="relative flex-1 space-y-6 overflow-y-auto px-3 py-5 custom-scrollbar">
+      <div className="custom-scrollbar relative flex-1 space-y-6 overflow-y-auto px-3 py-5">
         {navGroups.map((group, index) => (
           <SidebarGroup
-            key={index}
+            key={`${group.title}-${pathname}-${index}`}
             title={group.title}
             items={group.items}
-            pathname={pathname}
+            activeHref={activeHref}
           />
         ))}
       </div>
 
       <div className="relative border-t border-sidebar-border/70 bg-sidebar-accent/10 p-4">
-        <div className="flex items-center rounded-xl border border-sidebar-border/60 bg-sidebar-accent/15 p-2.5 transition-all duration-300 hover:bg-sidebar-accent/30 hover:shadow-md">
+        <div className="flex items-center rounded-2xl border border-sidebar-border/60 bg-sidebar-accent/15 p-2.5 transition-all duration-300 hover:bg-sidebar-accent/30 hover:shadow-md">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-sidebar-primary to-cyan-500 text-sm font-bold uppercase text-white shadow-md">
             {user?.name?.charAt(0) || "U"}
           </div>
@@ -123,15 +146,13 @@ export function SidebarNavigation() {
 function SidebarGroup({
   title,
   items,
-  pathname,
+  activeHref,
 }: {
   title: string;
   items: NavItem[];
-  pathname: string;
+  activeHref: string | null;
 }) {
-  const hasActiveItem = items.some(
-    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
-  );
+  const hasActiveItem = items.some((item) => item.href === activeHref);
   const [isOpen, setIsOpen] = useState(hasActiveItem || title === "Overview");
 
   return (
@@ -140,7 +161,12 @@ function SidebarGroup({
         onClick={() => setIsOpen(!isOpen)}
         className="group flex w-full items-center justify-between rounded-md px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-sidebar-foreground/50 transition-colors hover:text-sidebar-foreground"
       >
-        {title}
+        <span className="relative">
+          {title}
+          {hasActiveItem && (
+            <span className="absolute -bottom-1 left-0 h-px w-full bg-sidebar-primary/70" />
+          )}
+        </span>
         <ChevronDown
           className={cn(
             "h-4 w-4 transition-transform duration-300",
@@ -155,24 +181,26 @@ function SidebarGroup({
         )}
       >
         <div className="overflow-hidden">
-          <nav className="space-y-1 mt-1">
+          <nav className="mt-1 space-y-1.5">
             {items.map((item) => {
-              const isActive =
-                pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const isActive = item.href === activeHref;
               const Icon = ICONS[item.icon as keyof typeof ICONS];
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "group relative flex items-center overflow-hidden rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200",
+                    "group relative flex items-center overflow-hidden rounded-2xl px-3.5 py-3 text-sm font-medium transition-all duration-300",
                     isActive
-                      ? "border border-sidebar-primary/25 bg-sidebar-primary/15 text-sidebar-primary shadow-sm"
-                      : "text-sidebar-foreground/70 outline-1 outline-transparent hover:translate-x-1 hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground hover:outline-sidebar-border",
+                      ? "border border-sidebar-primary/25 bg-[linear-gradient(135deg,rgba(14,165,233,0.18),rgba(37,99,235,0.12))] text-sidebar-primary shadow-[0_12px_30px_rgba(14,165,233,0.14)]"
+                      : "text-sidebar-foreground/72 outline-1 outline-transparent hover:translate-x-1.5 hover:bg-sidebar-accent/80 hover:text-sidebar-accent-foreground hover:outline-sidebar-border",
                   )}
                 >
                   {isActive && (
-                    <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-sidebar-primary rounded-r-md"></div>
+                    <>
+                      <div className="absolute inset-0 animate-active-nav-glow bg-[radial-gradient(circle_at_left,rgba(14,165,233,0.18),transparent_55%)]" />
+                      <div className="absolute left-0 top-1/2 h-7 w-1 -translate-y-1/2 rounded-r-md bg-sidebar-primary" />
+                    </>
                   )}
                   <Icon
                     className={cn(
@@ -182,7 +210,7 @@ function SidebarGroup({
                         : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground",
                     )}
                   />
-                  {item.title}
+                  <span className="relative z-10">{item.title}</span>
                 </Link>
               );
             })}
@@ -192,3 +220,4 @@ function SidebarGroup({
     </div>
   );
 }
+
