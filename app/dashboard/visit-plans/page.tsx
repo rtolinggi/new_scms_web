@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -14,6 +14,7 @@ import type { CaseItem } from '@/types/case';
 import type {
     BulkCreateVisitPlanResult,
     CreateVisitPlanRequest,
+    UpdateVisitPlanRequest,
     VisitPlan,
     VisitStatus,
     VisitType,
@@ -54,6 +55,7 @@ export default function VisitPlansPage() {
 
     const initialTab = (searchParams.get('tab') === 'visit-list' ? 'visit-list' : 'without-plan') as VisitTab;
     const initialCaseId = searchParams.get('case_id') || '';
+    const initialVisitDate = searchParams.get('visit_date') || '';
     const shouldOpenCreate = searchParams.get('open_create') === '1';
     const readonlyFromQuery = searchParams.get('readonly_case') === '1';
 
@@ -62,6 +64,7 @@ export default function VisitPlansPage() {
             key={searchParams.toString()}
             initialTab={initialTab}
             initialCaseId={initialCaseId}
+            initialVisitDate={initialVisitDate}
             shouldOpenCreate={shouldOpenCreate}
             readonlyFromQuery={readonlyFromQuery}
         />
@@ -71,11 +74,13 @@ export default function VisitPlansPage() {
 function VisitPlansPageContent({
     initialTab,
     initialCaseId,
+    initialVisitDate,
     shouldOpenCreate,
     readonlyFromQuery,
 }: {
     initialTab: VisitTab;
     initialCaseId: string;
+    initialVisitDate: string;
     shouldOpenCreate: boolean;
     readonlyFromQuery: boolean;
 }) {
@@ -96,6 +101,7 @@ function VisitPlansPageContent({
         page: 1,
         limit: 10,
         case_id: initialCaseId || undefined,
+        visit_date: initialVisitDate || undefined,
         investigator_id: investigatorId,
     });
     const [noPlanPagination, setNoPlanPagination] = useState<PaginationState>({
@@ -106,6 +112,7 @@ function VisitPlansPageContent({
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
     const [bulkForm, setBulkForm] = useState<BulkFormState>({ visit_type: 'HOME', visit_date: '', address: '' });
     const [bulkResults, setBulkResults] = useState<BulkCreateVisitPlanResult[]>([]);
+    const [editingVisitPlanId, setEditingVisitPlanId] = useState<string | null>(null);
     const [isDialogOpen, setIsDialogOpen] = useState(shouldOpenCreate && !!initialCaseId);
     const [isCaseIdReadonly, setIsCaseIdReadonly] = useState(readonlyFromQuery);
     const [formData, setFormData] = useState<SingleFormState>({
@@ -138,8 +145,21 @@ function VisitPlansPageContent({
         enabled: !isInvestigator || !!investigatorId,
     });
 
-    const plans = data?.data ?? [];
+    const plans = useMemo(() => data?.data ?? [], [data?.data]);
     const pagination = data?.pagination;
+    const visitDateOptions = useMemo(() => {
+        const values = new Map<string, string>();
+        for (const plan of plans) {
+            if (!plan.visit_date) continue;
+            const value = plan.visit_date.slice(0, 10);
+            if (!values.has(value)) {
+                values.set(value, new Date(plan.visit_date).toLocaleDateString());
+            }
+        }
+        return Array.from(values.entries())
+            .map(([value, label]) => ({ value, label }))
+            .sort((a, b) => a.value.localeCompare(b.value));
+    }, [plans]);
     const casesWithoutPlanData = casesWithoutPlanRes?.data;
     const casesWithoutPlan = useMemo(() => casesWithoutPlanData ?? [], [casesWithoutPlanData]);
     const casesWithoutPlanPagination = casesWithoutPlanRes?.pagination;
@@ -164,6 +184,25 @@ function VisitPlansPageContent({
         },
     });
 
+    const updatePlanMutation = useMutation({
+        mutationFn: ({ id, payload }: { id: string; payload: UpdateVisitPlanRequest }) => visitPlanService.updateVisitPlan(id, payload),
+        onSuccess: (response) => {
+            if (response.success) {
+                toast.success('Visit plan updated successfully.');
+                setIsDialogOpen(false);
+                setEditingVisitPlanId(null);
+                setIsCaseIdReadonly(false);
+                setFormData({ case_id: '', visit_type: 'HOME', visit_date: '', address: '' });
+                invalidateVisitQueries(queryClient);
+            } else {
+                toast.error(response.message || 'Failed to update visit plan');
+            }
+        },
+        onError: (err: unknown) => {
+            const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Failed to update visit plan';
+            toast.error(message);
+        },
+    });
     const bulkCreateMutation = useMutation({
         mutationFn: () =>
             visitPlanService.createVisitPlansBulk({
@@ -217,12 +256,26 @@ function VisitPlansPageContent({
         const params = new URLSearchParams();
         if (tab !== 'without-plan') params.set('tab', tab);
         if (resolvedVisitListFilters.case_id) params.set('case_id', resolvedVisitListFilters.case_id);
+        if (resolvedVisitListFilters.visit_date) params.set('visit_date', resolvedVisitListFilters.visit_date);
         router.replace(params.toString() ? `${pathname}?${params.toString()}` : pathname, { scroll: false });
     };
 
     const openCreateModal = (item: Pick<CaseItem, 'id' | 'home_address'> | { id: string; home_address?: string | null }, readOnlyCaseId = true) => {
+        setEditingVisitPlanId(null);
         setFormData({ case_id: item.id, visit_type: 'HOME', visit_date: '', address: item.home_address || '' });
         setIsCaseIdReadonly(readOnlyCaseId);
+        setIsDialogOpen(true);
+    };
+
+    const openUpdateModal = (plan: VisitPlan) => {
+        setEditingVisitPlanId(plan.id);
+        setFormData({
+            case_id: plan.case_id,
+            visit_type: plan.visit_type,
+            visit_date: plan.visit_date.slice(0, 10),
+            address: plan.address || '',
+        });
+        setIsCaseIdReadonly(true);
         setIsDialogOpen(true);
     };
 
@@ -231,70 +284,87 @@ function VisitPlansPageContent({
             {
                 accessorKey: 'case_number',
                 header: 'Case Number',
-                meta: { headerClassName: 'w-[170px]', cellClassName: 'w-[170px]' },
+                meta: { headerClassName: 'w-[140px]', cellClassName: 'w-[140px]' },
                 cell: ({ row }) => <span className="font-mono text-sm">{row.original.case_number || 'UNASSIGNED'}</span>,
+            },
+            {
+                accessorKey: 'user_id',
+                header: 'User ID',
+                size: 80,
+                cell: ({ row }) => <TruncatedCell value={row.original.user_id || '-'} className="max-w-27.5 font-mono text-xs" />,
             },
             {
                 accessorKey: 'visit_type',
                 header: 'Visit Type',
-                meta: { headerClassName: 'w-[120px]', cellClassName: 'w-[120px]' },
+                meta: { headerClassName: 'w-[100px]', cellClassName: 'w-[100px]' },
                 cell: ({ row }) => <Badge variant="outline">{row.original.visit_type}</Badge>,
             },
             {
                 accessorKey: 'visit_date',
                 header: 'Visit Date',
-                meta: { headerClassName: 'w-[140px]', cellClassName: 'w-[140px]' },
+                meta: { headerClassName: 'w-[120px]', cellClassName: 'w-[120px]' },
                 cell: ({ row }) => new Date(row.original.visit_date).toLocaleDateString(),
             },
             {
-                accessorKey: 'address',
-                header: 'Address',
-                meta: { headerClassName: 'w-[260px]', cellClassName: 'w-[260px]' },
-                cell: ({ row }) => <TruncatedCell value={row.original.address} className="max-w-[220px]" />,
+                accessorKey: "home_address",
+                header: "Home Address",
+                enableHiding: false,
+                size: 200,
+                cell: ({ row }) => (
+                    <div className="max-w-45 truncate" title={row.original.home_address || "-"}>
+                    {row.original.home_address || "-"}
+                    </div>
+                ),
             },
             {
                 accessorKey: 'status',
                 header: 'Status',
-                meta: { headerClassName: 'w-[140px]', cellClassName: 'w-[140px]' },
+                meta: { headerClassName: 'w-[110px]', cellClassName: 'w-[110px]' },
                 cell: ({ row }) => <StatusBadge status={row.original.status} />,
             },
             {
                 id: 'actions',
                 header: 'Actions',
                 enableSorting: false,
-                meta: { headerClassName: 'w-[260px]', cellClassName: 'w-[260px]' },
-                cell: ({ row }) => (
-                    <div className="flex flex-wrap gap-2">
-                        {row.original.status === 'PLANNED' && canUpdateVisit && (
-                            <Button size="sm" variant="outline" className="rounded-2xl" onClick={() => statusMutation.mutate({ id: row.original.id, status: 'IN_PROGRESS' })}>Start</Button>
-                        )}
-                        {row.original.status === 'IN_PROGRESS' && canCompleteVisit && (
-                            <Button size="sm" className="rounded-2xl" onClick={() => statusMutation.mutate({ id: row.original.id, status: 'COMPLETED' })}>Complete</Button>
-                        )}
-                        {row.original.status !== 'COMPLETED' && row.original.status !== 'CANCELLED' && canUpdateVisit && (
-                            <Button size="sm" variant="destructive" className="rounded-2xl" onClick={() => statusMutation.mutate({ id: row.original.id, status: 'CANCELLED' })}>Cancel</Button>
-                        )}
-                        {row.original.status === 'COMPLETED' && (
-                            canCreateReport ? (
-                                <Button size="sm" className="rounded-2xl" asChild>
-                                    <Link href={`/dashboard/investigation-reports/create?case_id=${row.original.case_id}`}>Create Report</Link>
-                                </Button>
-                            ) : (
-                                <Button size="sm" className="rounded-2xl" disabled title="Kamu tidak punya permission create report.">Create Report</Button>
-                            )
-                        )}
-                        {row.original.status === 'CANCELLED' && (
-                            canCreateVisit ? (
-                                <Button size="sm" variant="outline" className="rounded-2xl" onClick={() => openCreateModal({ id: row.original.case_id }, true)}>Update Visit Plan</Button>
-                            ) : (
-                                <Button size="sm" variant="outline" className="rounded-2xl" disabled title="Kamu tidak punya permission create visit plan.">Update Visit Plan</Button>
-                            )
-                        )}
-                    </div>
-                ),
+                meta: { headerClassName: 'w-[200px]', cellClassName: 'w-[200px]' },
+                cell: ({ row }) => {
+                    const isDraftReport = row.original.report_status === 'DRAFT' && !!row.original.report_id;
+
+                    return (
+                        <div className="flex flex-wrap gap-2">
+                            {row.original.status === 'PLANNED' && canUpdateVisit && (
+                                <Button size="sm" variant="outline" className="rounded-2xl" onClick={() => statusMutation.mutate({ id: row.original.id, status: 'IN_PROGRESS' })}>Start</Button>
+                            )}
+                            {row.original.status === 'IN_PROGRESS' && canCompleteVisit && (
+                                <Button size="sm" className="rounded-2xl" onClick={() => statusMutation.mutate({ id: row.original.id, status: 'COMPLETED' })}>Complete</Button>
+                            )}
+                            {row.original.status !== 'COMPLETED' && row.original.status !== 'CANCELLED' && canUpdateVisit && (
+                                <Button size="sm" variant="destructive" className="rounded-2xl" onClick={() => statusMutation.mutate({ id: row.original.id, status: 'CANCELLED' })}>Cancel</Button>
+                            )}
+                            {row.original.status === 'COMPLETED' && (
+                                canCreateReport ? (
+                                    <Button size="sm" className="rounded-2xl" asChild>
+                                        <Link href={isDraftReport ? `/dashboard/investigation-reports/${row.original.report_id}` : `/dashboard/investigation-reports/create?case_id=${row.original.case_id}`}>
+                                            {isDraftReport ? 'Update Report' : 'Create Report'}
+                                        </Link>
+                                    </Button>
+                                ) : (
+                                    <Button size="sm" className="rounded-2xl" disabled title="Kamu tidak punya permission create report.">{isDraftReport ? 'Update Report' : 'Create Report'}</Button>
+                                )
+                            )}
+                            {row.original.status === 'CANCELLED' && (
+                                canUpdateVisit ? (
+                                    <Button size="sm" variant="outline" className="rounded-2xl" onClick={() => openUpdateModal(row.original)}>Update Visit Plan</Button>
+                                ) : (
+                                    <Button size="sm" variant="outline" className="rounded-2xl" disabled title="Kamu tidak punya permission update visit plan.">Update Visit Plan</Button>
+                                )
+                            )}
+                        </div>
+                    );
+                },
             },
         ],
-        [canCompleteVisit, canCreateReport, canCreateVisit, canUpdateVisit, statusMutation]
+        [canCompleteVisit, canCreateReport, canUpdateVisit, statusMutation]
     );
 
     const noPlanCaseColumns: ColumnDef<CaseItem>[] = useMemo(
@@ -312,37 +382,37 @@ function VisitPlansPageContent({
             {
                 accessorKey: 'case_number',
                 header: 'Case Number',
-                meta: { headerClassName: 'w-[170px]', cellClassName: 'w-[170px]' },
+                meta: { headerClassName: 'w-[150px]', cellClassName: 'w-[150px]' },
                 cell: ({ row }) => <span className="font-mono text-sm">{row.original.case_number || 'UNASSIGNED'}</span>,
             },
             {
                 accessorKey: 'user_id',
                 header: 'User ID',
-                meta: { headerClassName: 'w-[180px]', cellClassName: 'w-[180px]' },
-                cell: ({ row }) => <TruncatedCell value={row.original.user_id || '-'} className="max-w-[140px] font-mono text-xs" />,
+                meta: { headerClassName: 'w-[160px]', cellClassName: 'w-[160px]' },
+                cell: ({ row }) => <TruncatedCell value={row.original.user_id || '-'} className="max-w-30 font-mono text-xs" />,
             },
             {
                 accessorKey: 'home_address',
                 header: 'Home Address',
-                meta: { headerClassName: 'w-[280px]', cellClassName: 'w-[280px]' },
-                cell: ({ row }) => <TruncatedCell value={row.original.home_address || '-'} className="max-w-[240px]" />,
+                meta: { headerClassName: 'w-[240px]', cellClassName: 'w-[240px]' },
+                cell: ({ row }) => <TruncatedCell value={row.original.home_address || '-'} className="max-w-50" />,
             },
             {
                 accessorKey: 'status',
                 header: 'Status',
-                meta: { headerClassName: 'w-[130px]', cellClassName: 'w-[130px]' },
+                meta: { headerClassName: 'w-[120px]', cellClassName: 'w-[120px]' },
                 cell: ({ row }) => <Badge variant="outline">{row.original.status}</Badge>,
             },
             {
                 accessorKey: 'investigator_name',
                 header: 'Investigator',
-                meta: { headerClassName: 'w-[220px]', cellClassName: 'w-[220px]' },
-                cell: ({ row }) => <TruncatedCell value={row.original.investigator_name || 'Unassigned'} className="max-w-[180px] font-medium" />,
+                meta: { headerClassName: 'w-[200px]', cellClassName: 'w-[200px]' },
+                cell: ({ row }) => <TruncatedCell value={row.original.investigator_name || 'Unassigned'} className="max-w-40 font-medium" />,
             },
             {
                 id: 'actions',
                 header: 'Actions',
-                meta: { headerClassName: 'w-[180px]', cellClassName: 'w-[180px]' },
+                meta: { headerClassName: 'w-[160px]', cellClassName: 'w-[160px]' },
                 cell: ({ row }) => (
                     canCreateVisit ? (
                         <Button size="sm" className="rounded-2xl" onClick={() => openCreateModal(row.original, true)}>Create Visit Plan</Button>
@@ -368,12 +438,17 @@ function VisitPlansPageContent({
         setVisitListFilters((prev) => ({ ...prev, status: value === 'all' ? undefined : (value as VisitStatus), page: 1 }));
     };
 
+    const handleVisitDateChange = (value: string) => {
+        setVisitListFilters((prev) => ({ ...prev, visit_date: value === 'all' ? undefined : value, page: 1 }));
+    };
+
     const applyCaseFilter = () => {
         const nextCaseId = caseIdInput.trim() || undefined;
         setVisitListFilters((prev) => ({ ...prev, case_id: nextCaseId, page: 1 }));
         const params = new URLSearchParams();
         params.set('tab', 'visit-list');
         if (nextCaseId) params.set('case_id', nextCaseId);
+        if (resolvedVisitListFilters.visit_date) params.set('visit_date', resolvedVisitListFilters.visit_date);
         router.replace(`${pathname}?${params.toString()}`, { scroll: false });
         setActiveTab('visit-list');
     };
@@ -382,7 +457,7 @@ function VisitPlansPageContent({
         setCaseIdInput('');
         setVisitListFilters({ page: 1, limit: 10, investigator_id: investigatorId });
         router.replace(pathname, { scroll: false });
-        setActiveTab('without-plan');
+        setActiveTab('visit-list');
     };
 
     const handleBulkCreate = () => {
@@ -405,7 +480,7 @@ function VisitPlansPageContent({
             </div>
 
             <Tabs value={activeTab} onValueChange={(value) => setTabWithQuery(value as VisitTab)} className="w-full">
-                <TabsList className="grid w-full max-w-[480px] grid-cols-2 rounded-2xl">
+                <TabsList className="grid w-full max-w-120 grid-cols-2 rounded-2xl">
                     <TabsTrigger value="without-plan">Cases Without Visit Plan</TabsTrigger>
                     <TabsTrigger value="visit-list">Visit Plan List</TabsTrigger>
                 </TabsList>
@@ -417,7 +492,7 @@ function VisitPlansPageContent({
                             <CardDescription>{isInvestigator ? 'Only your assigned cases that do not have any visit plan yet.' : 'Cases without visit plan yet.'}</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-5">
-                            <div className="grid gap-4 rounded-[24px] border border-border/70 bg-background/65 p-4 md:grid-cols-[1.1fr_1fr_1.3fr_auto] md:items-end">
+                            <div className="grid gap-4 rounded-3xl border border-border/70 bg-background/65 p-4 md:grid-cols-[1.1fr_1fr_1.3fr_auto] md:items-end">
                                 <div className="space-y-2">
                                     <label className="text-sm font-medium">Visit Type</label>
                                     <Select value={bulkForm.visit_type} onValueChange={(value) => setBulkForm((prev) => ({ ...prev, visit_type: value as VisitType }))}>
@@ -490,8 +565,9 @@ function VisitPlansPageContent({
                             <CardDescription>{isInvestigator ? 'Filter visit plans by status.' : 'Filter visit plans by status or case.'}</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <div className={`grid gap-4 ${isInvestigator ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
-                                <div>
+                            <div className={`grid gap-4 ${isInvestigator ? 'md:grid-cols-3' : 'md:grid-cols-4'}`}>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Status</label>
                                     <Select value={resolvedVisitListFilters.status || 'all'} onValueChange={handleStatusChange}>
                                         <SelectTrigger className="rounded-2xl"><SelectValue placeholder="All Statuses" /></SelectTrigger>
                                         <SelectContent>
@@ -500,15 +576,23 @@ function VisitPlansPageContent({
                                         </SelectContent>
                                     </Select>
                                 </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Visit Date</label>
+                                    <Select value={resolvedVisitListFilters.visit_date || 'all'} onValueChange={handleVisitDateChange}>
+                                        <SelectTrigger className="rounded-2xl"><SelectValue placeholder="All Visit Dates" /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">All Visit Dates</SelectItem>
+                                            {visitDateOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                                 {!isInvestigator && (
-                                    <div className="flex gap-2">
-                                        <Input className="rounded-2xl" placeholder="Case ID" value={caseIdInput} onChange={(event) => setCaseIdInput(event.target.value)} />
-                                        <Button variant="outline" className="rounded-2xl" onClick={applyCaseFilter}>Apply</Button>
-                                    </div>
-                                )}
-                                {isInvestigator && (
-                                    <div className="rounded-[22px] border border-border/70 bg-primary/5 px-4 py-2.5 text-sm text-muted-foreground">
-                                        {resolvedVisitListFilters.case_id ? `Focused on case ${resolvedVisitListFilters.case_id}.` : 'Showing your assigned visit plans.'}
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium">Case ID</label>
+                                        <div className="flex gap-2">
+                                            <Input className="rounded-2xl" placeholder="Case ID" value={caseIdInput} onChange={(event) => setCaseIdInput(event.target.value)} />
+                                            <Button variant="outline" className="rounded-2xl" onClick={applyCaseFilter}>Apply</Button>
+                                        </div>
                                     </div>
                                 )}
                                 <div className="flex items-end">
@@ -521,7 +605,7 @@ function VisitPlansPageContent({
                     <Card>
                         <CardHeader>
                             <CardTitle>Visit Plan List</CardTitle>
-                            <CardDescription>All scheduled visits across cases</CardDescription>
+                            <CardDescription>Visit plans for cases without submitted reports, including draft reports that still need follow-up.</CardDescription>
                         </CardHeader>
                         <CardContent>
                             {isLoading && <div className="flex items-center justify-center py-8 text-muted-foreground">Loading visit plans...</div>}
@@ -530,7 +614,7 @@ function VisitPlansPageContent({
                                 <DataTable
                                     columns={visitColumns}
                                     data={plans}
-                                    searchPlaceholder="Search case number or address..."
+                                    searchPlaceholder="Search case number, user ID, or address..."
                                     pagination={{ pageIndex: (resolvedVisitListFilters.page ?? 1) - 1, pageSize: resolvedVisitListFilters.limit ?? 10 }}
                                     onPaginationChange={handlePaginationChange}
                                     pageCount={pagination?.total_pages}
@@ -549,14 +633,16 @@ function VisitPlansPageContent({
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Create Visit Plan</DialogTitle>
-                        <DialogDescription>Schedule a new visit for a case</DialogDescription>
+                        <DialogTitle>{editingVisitPlanId ? 'Update Visit Plan' : 'Create Visit Plan'}</DialogTitle>
+                        <DialogDescription>{editingVisitPlanId ? 'Adjust visit schedule for the existing plan' : 'Schedule a new visit for a case'}</DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">Case ID</label>
-                            <Input className="rounded-2xl" placeholder="Case UUID" value={formData.case_id} readOnly={isCaseIdReadonly} onChange={(event) => setFormData((prev) => ({ ...prev, case_id: event.target.value }))} />
-                        </div>
+                        {!editingVisitPlanId && (
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Case ID</label>
+                                <Input className="rounded-2xl" placeholder="Case UUID" value={formData.case_id} readOnly={isCaseIdReadonly} onChange={(event) => setFormData((prev) => ({ ...prev, case_id: event.target.value }))} />
+                            </div>
+                        )}
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Visit Type</label>
                             <Select value={formData.visit_type} onValueChange={(value) => setFormData((prev) => ({ ...prev, visit_type: value as VisitType }))}>
@@ -568,12 +654,29 @@ function VisitPlansPageContent({
                             <label className="text-sm font-medium">Visit Date</label>
                             <Input className="rounded-2xl" type="date" value={formData.visit_date} onChange={(event) => setFormData((prev) => ({ ...prev, visit_date: event.target.value }))} />
                         </div>
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">Address</label>
-                            <Textarea className="rounded-2xl" placeholder="Visit address" value={formData.address} onChange={(event) => setFormData((prev) => ({ ...prev, address: event.target.value }))} />
-                        </div>
-                        <Button className="w-full rounded-2xl" onClick={() => createMutation.mutate(formData)} disabled={createMutation.isPending}>
-                            <MapPin className="mr-2 h-4 w-4" />{createMutation.isPending ? 'Creating...' : 'Create Visit Plan'}
+                        {!editingVisitPlanId && (
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Address</label>
+                                <Textarea className="rounded-2xl" placeholder="Visit address" value={formData.address} onChange={(event) => setFormData((prev) => ({ ...prev, address: event.target.value }))} />
+                            </div>
+                        )}
+                        <Button
+                            className="w-full rounded-2xl"
+                            onClick={() => editingVisitPlanId
+                                ? updatePlanMutation.mutate({
+                                    id: editingVisitPlanId,
+                                    payload: {
+                                        visit_type: formData.visit_type,
+                                        visit_date: formData.visit_date,
+                                    },
+                                })
+                                : createMutation.mutate(formData)}
+                            disabled={createMutation.isPending || updatePlanMutation.isPending}
+                        >
+                            <MapPin className="mr-2 h-4 w-4" />
+                            {editingVisitPlanId
+                                ? (updatePlanMutation.isPending ? 'Updating...' : 'Update Visit Plan')
+                                : (createMutation.isPending ? 'Creating...' : 'Create Visit Plan')}
                         </Button>
                     </div>
                 </DialogContent>
@@ -598,6 +701,21 @@ function StatusBadge({ status }: { status: VisitStatus }) {
     };
     return <Badge variant={variants[status]}>{status.replace('_', ' ')}</Badge>;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

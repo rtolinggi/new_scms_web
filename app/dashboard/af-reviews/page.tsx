@@ -73,6 +73,7 @@ export default function AFReviewQueuePage() {
       {
         accessorKey: "case_number",
         header: "Case Number",
+        meta: { headerClassName: "w-[150px]", cellClassName: "w-[150px]" },
         cell: ({ row }) => (
           <span className="font-semibold text-primary">
             {row.original.case_number || "UNASSIGNED"}
@@ -80,8 +81,19 @@ export default function AFReviewQueuePage() {
         ),
       },
       {
+        accessorKey: "user_id",
+        header: "User ID",
+        meta: { headerClassName: "w-[140px]", cellClassName: "w-[140px]" },
+        cell: ({ row }) => (
+          <span className="block max-w-[110px] truncate font-mono text-xs" title={row.original.user_id || "-"}>
+            {row.original.user_id || "-"}
+          </span>
+        ),
+      },
+      {
         id: "team",
         header: "Investigator / Lead Reviewer",
+        meta: { headerClassName: "w-[260px]", cellClassName: "w-[260px]" },
         accessorFn: (row) =>
           `${row.investigator_name || ""} ${row.lead_reviewer_name || ""}`,
         cell: ({ row }) => (
@@ -108,6 +120,7 @@ export default function AFReviewQueuePage() {
       {
         accessorKey: "lead_reviewed_at",
         header: "Lead Reviewed At",
+        meta: { headerClassName: "w-[180px]", cellClassName: "w-[180px]" },
         cell: ({ row }) => (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <History className="h-3.5 w-3.5 shrink-0" />
@@ -123,6 +136,7 @@ export default function AFReviewQueuePage() {
       {
         accessorKey: "status",
         header: "Status",
+        meta: { headerClassName: "w-[140px]", cellClassName: "w-[140px]" },
         cell: ({ row }) => (
           <Badge
             className={cn(
@@ -137,6 +151,7 @@ export default function AFReviewQueuePage() {
       {
         id: "actions",
         header: () => <div className="text-right">Actions</div>,
+        meta: { headerClassName: "w-[180px]", cellClassName: "w-[180px]" },
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-2">
             <Button
@@ -266,3 +281,4 @@ export default function AFReviewQueuePage() {
     </div>
   );
 }
+

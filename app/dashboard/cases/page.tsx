@@ -166,7 +166,7 @@ export default function CasesPage() {
             {
                 accessorKey: 'case_number',
                 header: 'Case Number',
-                meta: { headerClassName: 'w-[170px]', cellClassName: 'w-[170px]' },
+                meta: { headerClassName: 'w-[160px]', cellClassName: 'w-[160px]' },
                 cell: ({ row }) => (
                     <span className="font-mono text-sm">
                         {row.original.case_number || 'UNASSIGNED'}
@@ -174,15 +174,25 @@ export default function CasesPage() {
                 ),
             },
             {
+                accessorKey: 'user_id',
+                header: 'User ID',
+                meta: { headerClassName: 'w-[150px]', cellClassName: 'w-[150px]' },
+                cell: ({ row }) => (
+                    <span className="block max-w-[120px] truncate font-mono text-xs" title={row.original.user_id || '-'}>
+                        {row.original.user_id || '-'}
+                    </span>
+                ),
+            },
+            {
                 accessorKey: 'status',
                 header: 'Status',
-                meta: { headerClassName: 'w-[150px]', cellClassName: 'w-[150px]' },
+                meta: { headerClassName: 'w-[140px]', cellClassName: 'w-[140px]' },
                 cell: ({ row }) => <StatusBadge status={row.original.status} />,
             },
             {
                 id: 'visit_status',
                 header: 'Visit',
-                meta: { headerClassName: 'w-[140px]', cellClassName: 'w-[140px]' },
+                meta: { headerClassName: 'w-[120px]', cellClassName: 'w-[120px]' },
                 cell: ({ row }) => {
                     const status = row.original.latest_visit_status;
                     if (!status) {
@@ -194,7 +204,7 @@ export default function CasesPage() {
             {
                 id: 'report_status',
                 header: 'Report',
-                meta: { headerClassName: 'w-[150px]', cellClassName: 'w-[150px]' },
+                meta: { headerClassName: 'w-[130px]', cellClassName: 'w-[130px]' },
                 cell: ({ row }) => {
                     if (!row.original.report_status) {
                         return <Badge variant="outline">Not Created</Badge>;
@@ -205,9 +215,9 @@ export default function CasesPage() {
             {
                 id: 'investigator',
                 header: 'Investigator',
-                meta: { headerClassName: 'w-[240px]', cellClassName: 'w-[240px]' },
+                meta: { headerClassName: 'w-[220px]', cellClassName: 'w-[220px]' },
                 cell: ({ row }) => (
-                    <div className="flex max-w-[220px] flex-col">
+                    <div className="flex max-w-[200px] flex-col">
                         <span className="truncate font-medium" title={row.original.investigator_name || 'Unassigned'}>
                             {row.original.investigator_name || 'Unassigned'}
                         </span>
@@ -220,14 +230,14 @@ export default function CasesPage() {
             {
                 accessorKey: 'created_at',
                 header: 'Created At',
-                meta: { headerClassName: 'w-[140px]', cellClassName: 'w-[140px]' },
+                meta: { headerClassName: 'w-[130px]', cellClassName: 'w-[130px]' },
                 cell: ({ row }) => new Date(row.original.created_at).toLocaleDateString(),
             },
             {
                 id: 'actions',
                 header: 'Actions',
                 enableSorting: false,
-                meta: { headerClassName: 'w-[220px]', cellClassName: 'w-[220px]' },
+                meta: { headerClassName: 'w-[200px]', cellClassName: 'w-[200px]' },
                 cell: ({ row }) => {
                     const action = getActionConfig(row.original, permissions);
 
@@ -431,4 +441,5 @@ function StatusBadge({ status }: { status: CaseStatus }) {
 
     return <Badge variant={variants[status]}>{labels[status]}</Badge>;
 }
+
 

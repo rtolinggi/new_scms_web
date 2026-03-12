@@ -5,6 +5,7 @@ export type AFFinalResult = 'FRAUD_CONFIRMED' | 'VIOLATION_CONFIRMED' | 'NO_VIOL
 export interface AFReviewQueueItem {
   case_id: string;
   case_number?: string | null;
+  user_id?: string | null;
   status: string;
   investigator_name?: string | null;
   lead_reviewer_name?: string | null;
@@ -70,3 +71,4 @@ export type AFReviewQueueResponse = APIResponse<AFReviewQueueItem[]> & {
 };
 
 export type AFReviewDetailResponse = APIResponse<AFReviewDetail>;
+

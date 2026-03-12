@@ -172,7 +172,7 @@ export function DataTable<TData, TValue>({
                 </DropdownMenu>
             </div>
 
-            <div className="overflow-hidden text-center rounded-[24px] border border-border/70 bg-[linear-gradient(180deg,hsla(var(--card),0.96),hsla(var(--card),0.92))] shadow-[0_18px_55px_rgba(15,23,42,0.08)] backdrop-blur-sm">
+            <div className="overflow-hidden text-center rounded-3xl border border-border/70 bg-[linear-gradient(180deg,hsla(var(--card),0.96),hsla(var(--card),0.92))] shadow-[0_18px_55px_rgba(15,23,42,0.08)] backdrop-blur-sm">
                 <Table>
                     <TableHeader className="bg-muted/35 backdrop-blur-sm">
                         {table.getHeaderGroups().map((headerGroup) => (
@@ -184,7 +184,7 @@ export function DataTable<TData, TValue>({
                                             {header.isPlaceholder ? null : (
                                                 <button
                                                     className={cn(
-                                                        'min-w-0 whitespace-normal break-words flex items-start gap-2 text-left font-semibold',
+                                                        'min-w-0 whitespace-normal wrap-break-word flex items-start gap-2 text-left font-semibold',
                                                         header.column.getCanSort() ? 'cursor-pointer select-none' : ''
                                                     )}
                                                     onClick={header.column.getToggleSortingHandler()}

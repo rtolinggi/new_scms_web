@@ -262,6 +262,7 @@ export default function ReviewHistoryPage() {
       {
         accessorKey: "case_number",
         header: "Case Number",
+        meta: { headerClassName: "w-[160px]", cellClassName: "w-[160px]" },
         cell: ({ row }) => (
           <div className="flex flex-col gap-0.5">
             <span className="font-semibold text-primary">
@@ -274,8 +275,19 @@ export default function ReviewHistoryPage() {
         ),
       },
       {
+        accessorKey: "user_id",
+        header: "User ID",
+        meta: { headerClassName: "w-[140px]", cellClassName: "w-[140px]" },
+        cell: ({ row }) => (
+          <span className="block max-w-[110px] truncate font-mono text-xs" title={row.original.user_id || "-"}>
+            {row.original.user_id || "-"}
+          </span>
+        ),
+      },
+      {
         accessorKey: "investigator_name",
         header: "Investigator",
+        meta: { headerClassName: "w-[200px]", cellClassName: "w-[200px]" },
         cell: ({ row }) => (
           <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10">
@@ -290,6 +302,7 @@ export default function ReviewHistoryPage() {
       {
         id: "review_chain",
         header: "Review Progress",
+        meta: { headerClassName: "w-[220px]", cellClassName: "w-[220px]" },
         cell: ({ row }) => {
           const status = row.original.status;
           const steps = getReviewSteps(status);
@@ -344,6 +357,7 @@ export default function ReviewHistoryPage() {
       {
         accessorKey: "status",
         header: "Status",
+        meta: { headerClassName: "w-[140px]", cellClassName: "w-[140px]" },
         cell: ({ row }) => {
           const s = row.original.status;
           const cfg = STATUS_BADGE[s] ?? {
@@ -360,6 +374,7 @@ export default function ReviewHistoryPage() {
       {
         id: "last_activity",
         header: "Last Activity",
+        meta: { headerClassName: "w-[140px]", cellClassName: "w-[140px]" },
         cell: ({ row }) => {
           const date = row.original.closed_at || row.original.case_start_date || row.original.created_at;
           return (
@@ -372,6 +387,7 @@ export default function ReviewHistoryPage() {
       {
         id: "actions",
         header: () => <div className="text-right">Action</div>,
+        meta: { headerClassName: "w-[180px]", cellClassName: "w-[180px]" },
         cell: ({ row }) => (
           <div className="text-right">
             <Button
@@ -579,3 +595,7 @@ export default function ReviewHistoryPage() {
     </div>
   );
 }
+
+
+
+

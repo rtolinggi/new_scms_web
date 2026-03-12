@@ -1,8 +1,9 @@
-﻿import { api } from '@/lib/api';
+import { api } from '@/lib/api';
 import type {
     BulkCreateVisitPlanRequest,
     BulkCreateVisitPlanResult,
     CreateVisitPlanRequest,
+    UpdateVisitPlanRequest,
     UpdateVisitStatusRequest,
     VisitPlanDetailResponse,
     VisitPlanListResponse,
@@ -47,8 +48,16 @@ export const visitPlanService = {
         return response.data;
     },
 
+    updateVisitPlan: async (id: string, payload: UpdateVisitPlanRequest): Promise<{ success: boolean; message?: string }> => {
+        const response = await api.patch(`/visit-plans/${id}`, payload);
+        return response.data;
+    },
+
     updateVisitStatus: async (id: string, payload: UpdateVisitStatusRequest): Promise<{ success: boolean; message?: string }> => {
         const response = await api.patch(`/visit-plans/${id}/status`, payload);
         return response.data;
     },
 };
+
+
+

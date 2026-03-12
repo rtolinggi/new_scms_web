@@ -1,4 +1,4 @@
-﻿export type VisitType = 'HOME' | 'WORK' | 'SHOP' | 'OTHER';
+export type VisitType = 'HOME' | 'WORK' | 'SHOP' | 'OTHER';
 export type VisitStatus = 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
 export interface VisitPlan {
@@ -10,6 +10,10 @@ export interface VisitPlan {
     status: VisitStatus;
     created_at: string;
     case_number?: string | null;
+    user_id?: string | null;
+    home_address?: string | null;
+    report_status?: 'DRAFT' | 'SUBMITTED' | null;
+    report_id?: string | null;
     investigator_id?: string | null;
     investigator_name?: string | null;
     investigator_email?: string | null;
@@ -55,6 +59,13 @@ export interface BulkCreateVisitPlanResult {
     message?: string;
 }
 
+export interface UpdateVisitPlanRequest {
+    visit_type: VisitType;
+    visit_date: string;
+}
+
 export interface UpdateVisitStatusRequest {
     status: VisitStatus;
 }
+
+

@@ -235,7 +235,7 @@ export default function CaseMappingPage() {
       enableHiding: false,
       size: 200,
       cell: ({ row }) => (
-        <div className="max-w-[180px] truncate" title={row.original.home_address || "-"}>
+        <div className="max-w-45 truncate" title={row.original.home_address || "-"}>
           {row.original.home_address || "-"}
         </div>
       ),
