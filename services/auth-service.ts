@@ -1,8 +1,6 @@
 import axios from 'axios';
-import { api } from '@/lib/api';
+import { api, API_URL } from '@/lib/api';
 import { LoginResponse, ActiveSession } from '@/types/auth';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
 export interface RefreshTokenResponse {
     success: boolean;

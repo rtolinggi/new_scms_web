@@ -239,7 +239,7 @@ export default function AssignCaseNumberPage() {
             id: 'case_number_input',
             header: 'Case Number',
             enableSorting: false,
-            meta: { headerClassName: 'w-[250px]', cellClassName: 'w-[250px]' },
+            meta: { headerClassName: 'w-[350px]', cellClassName: 'w-[350px]' },
             cell: ({ row }) => (
                 <div className="space-y-2">
                     <Input

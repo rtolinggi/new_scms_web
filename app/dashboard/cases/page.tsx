@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -106,7 +106,7 @@ function getActionConfig(
     const enabled = permissions.canReadCase;
     return {
         label: 'View Detail',
-        href: `/dashboard/cases/${caseItem.id}`,
+        href: `/dashboard/review-history/${caseItem.id}`,
         enabled,
         reason: enabled
             ? 'Case bukan di fase action investigasi. Lihat detail case untuk informasi lanjutan.'
@@ -431,3 +431,4 @@ function StatusBadge({ status }: { status: CaseStatus }) {
 
     return <Badge variant={variants[status]}>{labels[status]}</Badge>;
 }
+

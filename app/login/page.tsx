@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { ReactNode, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -34,13 +34,14 @@ export default function LoginPage() {
     const router = useRouter();
     const loginFn = useAuthStore((state) => state.login);
     const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+    const isInitialized = useAuthStore((state) => state.isInitialized);
     const [serverError, setServerError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (isAuthenticated) {
+        if (isInitialized && isAuthenticated) {
             router.replace(`/dashboard`);
         }
-    }, [isAuthenticated, router]);
+    }, [isAuthenticated, isInitialized, router]);
 
     const form = useForm<LoginFormValues>({
         resolver: zodResolver(loginSchema),
@@ -250,3 +251,4 @@ function InvestigatorIllustration() {
         </svg>
     );
 }
+

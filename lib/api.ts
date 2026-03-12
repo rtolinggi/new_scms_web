@@ -2,7 +2,7 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/store/auth-store';
 
 // The base API URL defaults to standard port 8000 for backend
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api/v1';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api/v1';
 
 export const api = axios.create({
     baseURL: API_URL,
@@ -129,3 +129,4 @@ api.interceptors.response.use(
 );
 
 export default api;
+

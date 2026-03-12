@@ -1,15 +1,18 @@
-﻿'use client';
+'use client';
 
 import { useMemo, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
+import { Bell, ShieldCheck, UserCircle } from 'lucide-react';
+
 import { useAuthStore } from '@/store/auth-store';
+import { useNotificationStream } from '@/hooks/use-notification-stream';
 import { authService } from '@/services/auth-service';
 import { notificationService } from '@/services/notification-service';
-import { Bell, ShieldCheck, UserCircle } from 'lucide-react';
 import type { NotificationItem } from '@/types/notification';
-import { formatNotificationMessage } from '@/types/notification';
+import { formatNotificationMessage, getNotificationHref } from '@/types/notification';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -33,15 +36,25 @@ function prettyTitle(pathname: string): string {
 
 export function TopNavbar() {
     const pathname = usePathname();
+    const router = useRouter();
     const { user, refreshToken, logout } = useAuthStore();
     const [readOverrides, setReadOverrides] = useState<Record<string, boolean>>({});
     const queryClient = useQueryClient();
+    useNotificationStream();
 
     const { data } = useQuery({
-        queryKey: ['notifications'],
-        queryFn: () => notificationService.getNotifications({ page: 1, limit: 10 }),
+        queryKey: ['notifications', 'dropdown'],
+        queryFn: () => notificationService.getNotifications({ page: 1, limit: 8 }),
     });
+
+    const { data: unreadData } = useQuery({
+        queryKey: ['notifications', 'unread-count'],
+        queryFn: () => notificationService.getUnreadCount(),
+        refetchInterval: 30000,
+    });
+
     const notifications = data?.data ?? [];
+    const unreadCount = unreadData?.data.count ?? notifications.filter((item) => !(readOverrides[item.id] ?? item.is_read)).length;
 
     const markAllMutation = useMutation({
         mutationFn: () => notificationService.markAllRead(),
@@ -50,18 +63,17 @@ export function TopNavbar() {
         },
     });
 
-    const pageTitle = useMemo(() => prettyTitle(pathname), [pathname]);
-    const roleLabel = useMemo(() => user?.roles?.[0] ?? 'User', [user?.roles]);
-    const unreadCount = notifications.filter((item) => !(readOverrides[item.id] ?? item.is_read)).length;
-
     const markReadMutation = useMutation({
-        mutationFn: (id: string) => notificationService.markRead([id]),
+        mutationFn: (id: string) => notificationService.markOneRead(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
         },
     });
 
-    const markAllRead = async () => {
+    const pageTitle = useMemo(() => prettyTitle(pathname), [pathname]);
+    const roleLabel = useMemo(() => user?.roles?.[0] ?? 'User', [user?.roles]);
+
+    const markAllRead = () => {
         const next: Record<string, boolean> = {};
         notifications.forEach((item) => {
             next[item.id] = true;
@@ -70,9 +82,10 @@ export function TopNavbar() {
         markAllMutation.mutate();
     };
 
-    const handleMarkRead = (id: string) => {
-        setReadOverrides((prev) => ({ ...prev, [id]: true }));
-        markReadMutation.mutate(id);
+    const handleNotificationClick = (item: NotificationItem) => {
+        setReadOverrides((prev) => ({ ...prev, [item.id]: true }));
+        markReadMutation.mutate(item.id);
+        router.push(getNotificationHref(item));
     };
 
     const handleLogout = async () => {
@@ -81,7 +94,7 @@ export function TopNavbar() {
                 await authService.logout(refreshToken);
             }
         } catch {
-            // Clear local state even if backend logout fails.
+            // Keep local logout even if remote logout fails.
         } finally {
             logout();
             window.location.href = '/login';
@@ -98,9 +111,7 @@ export function TopNavbar() {
                 <div className="min-w-0">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground/80">SCMS workspace</p>
                     <h2 className="truncate text-base font-semibold text-foreground md:text-lg">{pageTitle}</h2>
-                    <p className="truncate text-xs text-muted-foreground">
-                        {roleLabel} workspace
-                    </p>
+                    <p className="truncate text-xs text-muted-foreground">{roleLabel} workspace</p>
                 </div>
             </div>
 
@@ -112,32 +123,36 @@ export function TopNavbar() {
                         <Button variant="ghost" size="icon" className="relative rounded-2xl border border-transparent text-muted-foreground transition-all hover:border-border hover:bg-muted/70 hover:text-foreground">
                             <Bell className="h-5 w-5" />
                             {unreadCount > 0 && (
-                                <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-destructive animate-pulse-soft"></span>
+                                <span className="absolute -right-0.5 -top-0.5 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
+                                    {unreadCount > 99 ? '99+' : unreadCount}
+                                </span>
                             )}
                         </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-80 overflow-hidden rounded-2xl border-border/70 p-0 shadow-xl" align="end">
+                    <DropdownMenuContent className="w-96 overflow-hidden rounded-2xl border-border/70 p-0 shadow-xl" align="end">
                         <div className="flex items-center justify-between border-b px-4 py-3">
                             <DropdownMenuLabel className="p-0 text-sm font-semibold">Notifications</DropdownMenuLabel>
                             <Button variant="ghost" size="sm" className="h-7 rounded-xl text-xs" onClick={markAllRead}>
                                 Mark all read
                             </Button>
                         </div>
-                        <div className="max-h-80 overflow-y-auto">
+                        <div className="max-h-96 overflow-y-auto">
                             {notifications.length === 0 && (
-                                <div className="px-4 py-6 text-center text-sm text-muted-foreground">
-                                    No notifications yet.
-                                </div>
+                                <div className="px-4 py-6 text-center text-sm text-muted-foreground">No notifications yet.</div>
                             )}
                             {notifications.map((item) => (
                                 <NotificationRow
                                     key={item.id}
                                     item={item}
                                     isRead={readOverrides[item.id] ?? item.is_read}
-                                    onMarkRead={handleMarkRead}
+                                    onOpen={() => handleNotificationClick(item)}
                                 />
                             ))}
                         </div>
+                        <DropdownMenuSeparator className="m-0" />
+                        <DropdownMenuItem asChild className="cursor-pointer justify-center py-3 font-medium">
+                            <Link href="/dashboard/notifications">View all notifications</Link>
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
 
@@ -151,19 +166,14 @@ export function TopNavbar() {
                         <DropdownMenuLabel className="font-normal">
                             <div className="flex flex-col space-y-1">
                                 <p className="text-sm font-medium leading-none">{user?.name}</p>
-                                <p className="text-xs leading-none text-muted-foreground">
-                                    {user?.email}
-                                </p>
+                                <p className="text-xs leading-none text-muted-foreground">{user?.email}</p>
                             </div>
                         </DropdownMenuLabel>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem>Profile Settings</DropdownMenuItem>
                         <DropdownMenuItem>Preferences</DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            className="cursor-pointer text-red-600"
-                            onClick={handleLogout}
-                        >
+                        <DropdownMenuItem className="cursor-pointer text-red-600" onClick={handleLogout}>
                             Log out
                         </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -176,17 +186,18 @@ export function TopNavbar() {
 function NotificationRow({
     item,
     isRead,
-    onMarkRead,
+    onOpen,
 }: {
     item: NotificationItem;
     isRead: boolean;
-    onMarkRead: (id: string) => void;
+    onOpen: () => void;
 }) {
     const content = formatNotificationMessage(item);
+
     return (
         <button
             type="button"
-            onClick={() => onMarkRead(item.id)}
+            onClick={onOpen}
             className={`w-full border-b px-4 py-3 text-left transition-colors ${isRead ? 'bg-transparent hover:bg-muted/35' : 'bg-primary/5 hover:bg-primary/10'}`}
         >
             <div className="flex items-start justify-between gap-3">
@@ -202,3 +213,4 @@ function NotificationRow({
         </button>
     );
 }
+
