@@ -99,7 +99,7 @@ export default function TaskDetailPage() {
             <div className="w-20 h-20 mx-auto bg-primary/10 rounded-full flex items-center justify-center mb-4">
               <FileText className="h-10 w-10 text-primary" />
             </div>
-            <CardTitle className="text-lg">{task.case_type || "-"}</CardTitle>
+            <CardTitle className="text-lg">{task.pro_name || "-"}</CardTitle>
             <CardDescription>{task.listing_id || "No listing id"}</CardDescription>
             <div className="mt-4 flex flex-wrap gap-2 justify-center">
               <Badge className="bg-green-600 text-white">{(task as any).status || "Available"}</Badge>
@@ -200,7 +200,7 @@ function GroupCard({
           {fields.map((field) => (
             <div key={`${title}-${field.label}`} className="bg-muted/50 p-3 rounded-lg border border-border/50">
               <div className="text-sm text-muted-foreground mb-1">{field.label}</div>
-              <div className="font-medium text-foreground break-words">{field.value || "-"}</div>
+              <div className="font-medium text-foreground wrap-break-word">{field.value || "-"}</div>
             </div>
           ))}
         </div>
@@ -215,7 +215,7 @@ function InfoRow({ label, value, icon }: { label: string; value?: string | null;
       {icon && <span className="text-muted-foreground mt-0.5">{icon}</span>}
       <div>
         <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="text-sm font-medium break-words">{value || "-"}</p>
+        <p className="text-sm font-medium wrap-break-word">{value || "-"}</p>
       </div>
     </div>
   );

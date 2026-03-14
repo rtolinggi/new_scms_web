@@ -27,8 +27,9 @@ import type { AssignCaseNumberImportResult, CaseItem } from '@/types/case';
 const DEFAULT_FILTERS: CaseFilters = {
     page: 1,
     limit: 10,
-    status: 'ON_AF_REVIEW',
     without_case_number: true,
+    from_approved_mapping: true,
+    exclude_closed: true,
 };
 
 export default function AssignCaseNumberPage() {
@@ -37,6 +38,7 @@ export default function AssignCaseNumberPage() {
     const [rowInputs, setRowInputs] = useState<Record<string, string>>({});
     const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
     const [assignedThisSession, setAssignedThisSession] = useState(0);
+    const [isExportingCsv, setIsExportingCsv] = useState(false);
     const [lastImport, setLastImport] = useState<{
         fileName: string;
         totalRows: number;
@@ -121,31 +123,61 @@ export default function AssignCaseNumberPage() {
         };
     }, [assignedThisSession, failedImportResults.length, pagination?.total, queue.length]);
 
-    const exportCsv = () => {
-        if (!queue.length) {
-            toast.error('No unassigned cases available to export.');
+    const exportCsv = async () => {
+        if (isExportingCsv) {
             return;
         }
 
-        const csvRows = [
-            ['user_id', 'listing_id', 'case_number'],
-            ...queue.map((item) => [item.user_id || '', item.listing_id || '', '']),
-        ];
-        const csvContent = csvRows
-            .map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(','))
-            .join('\n');
+        try {
+            setIsExportingCsv(true);
 
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        const date = new Date().toISOString().slice(0, 10);
-        link.href = url;
-        link.download = `assign-case-number-template-${date}.csv`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-        toast.success('CSV template exported.');
+            const exportFiltersBase: CaseFilters = {
+                ...filters,
+                page: 1,
+                limit: 200,
+            };
+
+            const firstPage = await caseService.getCases(exportFiltersBase);
+            const allRows: CaseItem[] = [...(firstPage.data ?? [])];
+            const totalPages = firstPage.pagination?.total_pages ?? 1;
+
+            for (let page = 2; page <= totalPages; page++) {
+                const nextPage = await caseService.getCases({
+                    ...exportFiltersBase,
+                    page,
+                });
+                allRows.push(...(nextPage.data ?? []));
+            }
+
+            if (!allRows.length) {
+                toast.error('No unassigned cases available to export.');
+                return;
+            }
+
+            const csvRows = [
+                ['user_id', 'listing_id', 'case_number'],
+                ...allRows.map((item) => [item.user_id || '', item.listing_id || '', '']),
+            ];
+            const csvContent = csvRows
+                .map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(','))
+                .join('\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const date = new Date().toISOString().slice(0, 10);
+            link.href = url;
+            link.download = `assign-case-number-template-${date}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            toast.success(`CSV template exported (${allRows.length} rows).`);
+        } catch {
+            toast.error('Failed to export CSV. Please try again.');
+        } finally {
+            setIsExportingCsv(false);
+        }
     };
 
     const downloadErrorReport = () => {
@@ -227,7 +259,7 @@ export default function AssignCaseNumberPage() {
             accessorKey: 'status',
             header: 'Status',
             meta: { headerClassName: 'w-[120px]', cellClassName: 'w-[120px]' },
-            cell: () => <Badge variant="outline">ON AF REVIEW</Badge>,
+            cell: ({ row }) => <StatusBadge status={row.original.status} />,
         },
         {
             accessorKey: 'created_at',
@@ -319,16 +351,16 @@ export default function AssignCaseNumberPage() {
                         </div>
                     </div>
                     <div className="flex flex-wrap gap-3">
-                        <Button variant="outline" className="rounded-2xl" onClick={exportCsv}>
+                        <Button variant="outline" className="rounded-2xl" onClick={() => void exportCsv()} disabled={isExportingCsv}>
                             <Download className="mr-2 h-4 w-4" />
-                            Export CSV
+                            {isExportingCsv ? 'Exporting...' : 'Export CSV'}
                         </Button>
                     </div>
                 </div>
             </section>
 
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <MetricCard title="Total Pending" value={metrics.totalPending} description="Case ON_AF_REVIEW tanpa nomor" icon={<Files className="h-4 w-4" />} />
+                <MetricCard title="Total Pending" value={metrics.totalPending} description="Case hasil mapping approved, tanpa nomor, status bukan CLOSED" icon={<Files className="h-4 w-4" />} />
                 <MetricCard title="Visible Rows" value={metrics.visibleRows} description="Data yang sedang tampil di tabel" icon={<Search className="h-4 w-4" />} />
                 <MetricCard title="Assigned This Session" value={metrics.assignedThisSession} description="Akumulasi manual + import pada sesi ini" icon={<KeyRound className="h-4 w-4" />} />
                 <MetricCard title="Import Errors" value={metrics.importErrors} description="Row import yang perlu diperbaiki" icon={<AlertCircle className="h-4 w-4" />} tone="danger" />
@@ -339,7 +371,7 @@ export default function AssignCaseNumberPage() {
                     <CardHeader>
                         <CardTitle>Pending Queue</CardTitle>
                         <CardDescription>
-                            Default menampilkan case dengan status <span className="font-medium text-foreground">ON_AF_REVIEW</span> dan <span className="font-medium text-foreground">case_number</span> masih kosong.
+                            Default menampilkan case hasil <span className="font-medium text-foreground">mapping APPROVED</span> dengan <span className="font-medium text-foreground">case_number</span> masih kosong dan status <span className="font-medium text-foreground">bukan CLOSED</span>.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
@@ -512,6 +544,18 @@ function EmptyState({ text, danger = false }: { text: string; danger?: boolean }
     );
 }
 
+function StatusBadge({ status }: { status: CaseItem['status'] }) {
+    if (status === 'NEW') {
+        return <Badge variant="default">NEW</Badge>;
+    }
 
+    if (status === 'ON_AF_REVIEW') {
+        return <Badge variant="outline">ON AF REVIEW</Badge>;
+    }
 
+    if (status === 'CLOSED') {
+        return <Badge variant="secondary">CLOSED</Badge>;
+    }
 
+    return <Badge variant="secondary">{status}</Badge>;
+}

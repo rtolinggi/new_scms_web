@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ColumnDef, PaginationState, VisibilityState } from "@tanstack/react-table";
 import { toast } from "sonner";
@@ -40,7 +40,7 @@ const EMPTY_TASKS: AvailableTask[] = [];
 interface TaskFilters {
   page?: number;
   limit?: number;
-  province?: string;
+  area?: string;
   case_type?: string;
   case_level?: string;
 }
@@ -96,6 +96,12 @@ export default function CaseMappingPage() {
     retryDelay: 1000,
   });
 
+  const { data: filterOptionsData } = useQuery({
+    queryKey: ["available-task-filter-options"],
+    queryFn: () => caseMappingService.getAvailableTaskFilterOptions(),
+    staleTime: 60 * 1000,
+  });
+
   const createMappingMutation = useMutation({
     mutationFn: async (taskIds: string[]) => {
       return await caseMappingService.createMapping({ task_ids: taskIds });
@@ -108,6 +114,7 @@ export default function CaseMappingPage() {
         );
         setSelectedTasks([]);
         queryClient.invalidateQueries({ queryKey: ["available-tasks"] });
+        queryClient.invalidateQueries({ queryKey: ["available-task-filter-options"] });
         refetch();
       } else {
         toast.error(response.message || "Failed to submit mapping");
@@ -125,6 +132,10 @@ export default function CaseMappingPage() {
 
   const tasks = data?.data ?? EMPTY_TASKS;
   const pagination = data?.pagination;
+  const filterOptions = filterOptionsData?.data;
+  const areas = filterOptions?.areas ?? [];
+  const caseTypes = filterOptions?.case_types ?? [];
+  const caseLevels = filterOptions?.case_levels ?? [];
 
   useEffect(() => {
     setSelectedTaskIds(selectedTasks);
@@ -157,6 +168,12 @@ export default function CaseMappingPage() {
     createMappingMutation.mutate(selectedTasks);
   };
 
+  const handleClearSelected = () => {
+    setSelectedTasks([]);
+    clearSelectedTaskIds();
+    toast.success("Selected tasks cleared");
+  };
+
   const handlePaginationChange = (
     updater: PaginationState | ((prev: PaginationState) => PaginationState),
   ) => {
@@ -182,22 +199,6 @@ export default function CaseMappingPage() {
     }));
   };
 
-  const provinces = useMemo(() => {
-    const unique = new Set(tasks.map((task) => task.province).filter(Boolean));
-    return Array.from(unique);
-  }, [tasks]);
-
-  const caseTypes = useMemo(() => {
-    const unique = new Set(tasks.map((task) => task.case_type).filter(Boolean));
-    return Array.from(unique);
-  }, [tasks]);
-
-  const caseLevels = useMemo(() => {
-    const unique = new Set(
-      tasks.map((task) => task.case_level).filter(Boolean),
-    );
-    return Array.from(unique).sort((a, b) => a.localeCompare(b));
-  }, [tasks]);
 
   const columns: ColumnDef<AvailableTask>[] = [
     {
@@ -373,17 +374,17 @@ export default function CaseMappingPage() {
           <div className="grid gap-4 md:grid-cols-4">
             <div>
               <Select
-                value={filters.province || "all"}
-                onValueChange={(value) => handleFilterChange("province", value)}
+                value={filters.area || "all"}
+                onValueChange={(value) => handleFilterChange("area", value)}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="All Provinces" />
+                  <SelectValue placeholder="All Areas" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Provinces</SelectItem>
-                  {provinces.map((province) => (
-                    <SelectItem key={province} value={province}>
-                      {province}
+                  <SelectItem value="all">All Areas</SelectItem>
+                  {areas.map((area) => (
+                    <SelectItem key={area} value={area}>
+                      {area}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -459,6 +460,12 @@ export default function CaseMappingPage() {
                   </span>{" "}
                   task(s) selected
                 </div>
+                <Button
+                  variant="outline"
+                  onClick={handleClearSelected}
+                >
+                  Clear Selected
+                </Button>
                 <Button
                   onClick={handleSubmitMapping}
                   disabled={isSubmitting || createMappingMutation.isPending}

@@ -15,6 +15,8 @@ export interface CaseFilters {
     ready_for_report?: boolean;
     without_visit?: boolean;
     without_case_number?: boolean;
+    from_approved_mapping?: boolean;
+    exclude_closed?: boolean;
 }
 
 export const caseService = {
@@ -28,6 +30,8 @@ export const caseService = {
         if (filters?.ready_for_report) params.append('ready_for_report', 'true');
         if (filters?.without_visit) params.append('without_visit', 'true');
         if (filters?.without_case_number) params.append('without_case_number', 'true');
+        if (filters?.from_approved_mapping) params.append('from_approved_mapping', 'true');
+        if (filters?.exclude_closed) params.append('exclude_closed', 'true');
 
         const queryString = params.toString();
         const response = await api.get<CaseListResponse>(queryString ? `/cases?${queryString}` : '/cases');

@@ -18,7 +18,7 @@ import {
 
 import { caseMappingService } from '@/services/case-mapping-service';
 import { userService } from '@/services/user-service';
-import type { CaseMapping, MappingStatus } from '@/types/case-mapping';
+import type { CaseMapping, MappingItemEnriched, MappingStatus } from '@/types/case-mapping';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -49,6 +49,21 @@ export default function CaseMappingStatusPage() {
     const [isDetailOpen, setIsDetailOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<'all' | 'PENDING' | 'APPROVED' | 'REJECTED'>('all');
 
+    const { data: investigatorData } = useQuery({
+        queryKey: ['investigator', selectedMapping?.investigator_id],
+        queryFn: async () => {
+            if (!selectedMapping?.investigator_id) return null;
+            try {
+                const response = await userService.getUserById(selectedMapping.investigator_id);
+                return response.data;
+            } catch {
+                return null;
+            }
+        },
+        enabled: !!selectedMapping?.investigator_id && isDetailOpen,
+        staleTime: 5 * 60 * 1000,
+    });
+
     const { data: reviewerData } = useQuery({
         queryKey: ['reviewer', selectedMapping?.reviewed_by],
         queryFn: async () => {
@@ -62,6 +77,16 @@ export default function CaseMappingStatusPage() {
         },
         enabled: !!selectedMapping?.reviewed_by && isDetailOpen,
         staleTime: 5 * 60 * 1000,
+    });
+
+    const { data: mappingItemsData, isLoading: isMappingItemsLoading } = useQuery({
+        queryKey: ['my-mapping-items-enriched', selectedMapping?.id],
+        queryFn: async () => {
+            if (!selectedMapping?.id) return { data: [] as MappingItemEnriched[] };
+            return caseMappingService.getMappingItemsEnriched(selectedMapping.id);
+        },
+        enabled: !!selectedMapping?.id && isDetailOpen,
+        staleTime: 60 * 1000,
     });
 
     const { data, isLoading, error } = useQuery({
@@ -108,6 +133,7 @@ export default function CaseMappingStatusPage() {
 
     const mappings = data?.data || [];
     const pagination = data?.pagination;
+    const mappingItems = mappingItemsData?.data ?? [];
 
     const statusCounts = {
         PENDING: mappings.filter((m) => m.status === 'PENDING').length,
@@ -260,7 +286,7 @@ export default function CaseMappingStatusPage() {
             </Card>
 
             <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
-                <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+                <DialogContent className="max-w-6xl max-h-[85vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>Mapping Details</DialogTitle>
                         <DialogDescription>
@@ -270,47 +296,53 @@ export default function CaseMappingStatusPage() {
 
                     {selectedMapping && (
                         <div className="space-y-6">
-                            <div className={`rounded-lg border p-4 ${
-                                selectedMapping.status === 'APPROVED'
-                                    ? 'border-green-200 bg-green-50 dark:bg-green-950/20'
-                                    : selectedMapping.status === 'REJECTED'
-                                        ? 'border-red-200 bg-red-50 dark:bg-red-950/20'
-                                        : 'border-amber-200 bg-amber-50 dark:bg-amber-950/20'
-                            }`}>
-                                <div className="flex items-center gap-3">
-                                    {selectedMapping.status === 'APPROVED' ? (
-                                        <CheckCircle className="h-6 w-6 text-green-600" />
-                                    ) : selectedMapping.status === 'REJECTED' ? (
-                                        <XCircle className="h-6 w-6 text-red-600" />
-                                    ) : (
-                                        <Clock className="h-6 w-6 text-amber-600" />
-                                    )}
-                                    <div>
-                                        <h4 className="text-sm font-semibold">
-                                            {selectedMapping.status === 'APPROVED'
-                                                ? 'Approved - Case Created'
-                                                : selectedMapping.status === 'REJECTED'
-                                                    ? 'Rejected - Needs Attention'
-                                                    : 'Pending Review'}
-                                        </h4>
-                                        <p className="text-xs text-muted-foreground mt-1">
-                                            Submitted on {selectedMapping.submitted_at
-                                                ? new Date(selectedMapping.submitted_at).toLocaleString()
-                                                : 'N/A'}
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="grid gap-4 md:grid-cols-3">
-                                <InfoField label="Mapping ID" value={selectedMapping.id} mono />
+                            <div className="grid gap-4 md:grid-cols-3 rounded-lg border bg-muted/20 p-4">
+                                <InfoField label="Investigator" value={investigatorData?.name || selectedMapping.investigator_name || selectedMapping.investigator_id || 'You'} />
                                 <div>
                                     <Label className="text-muted-foreground">Status</Label>
                                     <div className="mt-1">
                                         <StatusBadge status={selectedMapping.status} />
                                     </div>
                                 </div>
-                                <InfoField label="Tasks Count" value={`${selectedMapping.items_count || 0} tasks`} />
+                                <InfoField
+                                    label="Submitted At"
+                                    value={selectedMapping.submitted_at ? new Date(selectedMapping.submitted_at).toLocaleString() : 'N/A'}
+                                />
+                            </div>
+
+                            <div className="rounded-lg border overflow-hidden">
+                                <table className="w-full table-fixed text-sm">
+                                    <thead className="sticky top-0 z-10 bg-muted/80 backdrop-blur text-left [&_th]:px-3 [&_th]:py-2">
+                                        <tr>
+                                            <th className="w-[19%]">User ID</th>
+                                            <th className="w-[19%]">Listing ID</th>
+                                            <th className="w-[20%]">Case Type</th>
+                                            <th className="w-[20%]">Case Label</th>
+                                            <th className="w-[22%]">Case Level</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="[&_tr]:border-t [&_tr:nth-child(even)]:bg-muted/20 [&_td]:px-3 [&_td]:py-2 [&_td]:align-top">
+                                        {isMappingItemsLoading && (
+                                            <tr>
+                                                <td colSpan={5} className="text-center text-muted-foreground py-4">Loading mapping items...</td>
+                                            </tr>
+                                        )}
+                                        {!isMappingItemsLoading && mappingItems.length === 0 && (
+                                            <tr>
+                                                <td colSpan={5} className="text-center text-muted-foreground py-4">No mapping items found.</td>
+                                            </tr>
+                                        )}
+                                        {!isMappingItemsLoading && mappingItems.map((item) => (
+                                            <tr key={item.id}>
+                                                <td className="break-words">{item.user_id || '-'}</td>
+                                                <td className="break-words">{item.listing_id || '-'}</td>
+                                                <td className="break-words">{item.case_type || '-'}</td>
+                                                <td className="break-words">{item.case_label || '-'}</td>
+                                                <td className="break-words">{item.case_level || '-'}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
                             </div>
 
                             {selectedMapping.review_remark && (
@@ -337,7 +369,7 @@ export default function CaseMappingStatusPage() {
                                         <div className="flex items-center gap-2 mt-1">
                                             <UserCircle className="h-4 w-4 text-muted-foreground" />
                                             <p className="font-medium">
-                                                {reviewerData?.name || selectedMapping.reviewed_by || 'Lead Security'}
+                                                {reviewerData?.name || selectedMapping.reviewed_by_name || '-'}
                                             </p>
                                         </div>
                                     </div>

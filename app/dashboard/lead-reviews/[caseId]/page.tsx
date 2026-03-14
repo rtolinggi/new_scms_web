@@ -29,18 +29,50 @@ const reviewSchema = z.object({
   fraud: z.boolean(),
   sc_violation: z.boolean(),
   pos_violation: z.boolean(),
-  case_result: z.string().min(1, 'Case result is required'),
+  case_result: z.string(),
   case_result_detail: z.string().optional(),
-  case_summary: z.string().min(1, 'Case summary is required'),
-  recommend_action_sc: z.string().min(1, 'Recommendation SC is required'),
-  recommend_action_pos: z.string().min(1, 'Recommendation POS is required'),
+  case_summary: z.string(),
+  recommend_action_sc: z.string(),
+  recommend_action_pos: z.string(),
   recommend_special_investigation: z.boolean(),
-  recommend_collection_action: z.string().min(1, 'Collection recommendation is required'),
-  evidence_check: z.string().min(1, 'Evidence check is required'),
-  remark: z.string().min(5, 'Remark minimum 5 characters'),
+  recommend_collection_action: z.string(),
+  evidence_check: z.string(),
+  remark: z.string(),
 }).superRefine((val, ctx) => {
+  if (!val.case_summary || val.case_summary.trim() === '') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['case_summary'], message: 'Case summary is required' });
+  }
+
+  if (!val.remark || val.remark.trim().length < 5) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['remark'], message: 'Remark minimum 5 characters' });
+  }
+
+  if (val.review_result === 'RETURNED_TO_INVESTIGATOR') {
+    return;
+  }
+
+  if (!val.case_result || val.case_result.trim() === '') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['case_result'], message: 'Case result is required' });
+  }
+
   if (val.case_result === 'OTHER' && (!val.case_result_detail || val.case_result_detail.trim() === '')) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['case_result_detail'], message: 'Detail is required when case result is OTHER' });
+  }
+
+  if (!val.recommend_action_sc || val.recommend_action_sc.trim() === '') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['recommend_action_sc'], message: 'Recommendation SC is required' });
+  }
+
+  if (!val.recommend_action_pos || val.recommend_action_pos.trim() === '') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['recommend_action_pos'], message: 'Recommendation POS is required' });
+  }
+
+  if (!val.recommend_collection_action || val.recommend_collection_action.trim() === '') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['recommend_collection_action'], message: 'Collection recommendation is required' });
+  }
+
+  if (!val.evidence_check || val.evidence_check.trim() === '') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['evidence_check'], message: 'Evidence check is required' });
   }
 });
 
@@ -407,25 +439,54 @@ export default function LeadReviewDetailPage() {
                   Default indicator: `Fraud`, `SC Violation`, `POS Violation`, dan `Recommend Special Investigation` disimpan sebagai `false`.
                 </div>
 
-                <div className="space-y-2">
-                  <Label className="text-sm font-semibold">Case Result</Label>
-                  <Controller name="case_result" control={control} render={({ field }) => (
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <SelectTrigger><SelectValue placeholder="Select case result" /></SelectTrigger>
-                      <SelectContent>
-                        {(caseResults?.data || []).map((item) => <SelectItem key={item.id} value={item.code}>{item.name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  )} />
-                  {errors.case_result && <p className="text-xs text-destructive">{errors.case_result.message}</p>}
-                </div>
-
-                {selectedCaseResult === 'OTHER' && (
-                  <div className="space-y-2">
-                    <Label className="text-sm font-semibold">Case Result Detail</Label>
-                    <Textarea className="min-h-22.5 rounded-xl resize-none" {...register('case_result_detail')} />
-                    {errors.case_result_detail && <p className="text-xs text-destructive">{errors.case_result_detail.message}</p>}
+                {reviewResult === 'RETURNED_TO_INVESTIGATOR' && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                    Return mode aktif. Hanya <strong>Case Summary</strong> dan <strong>Reviewer Note</strong> yang wajib diisi.
                   </div>
+                )}
+
+                {reviewResult === 'APPROVED' && (
+                  <>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-semibold">Case Result</Label>
+                      <Controller name="case_result" control={control} render={({ field }) => (
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <SelectTrigger><SelectValue placeholder="Select case result" /></SelectTrigger>
+                          <SelectContent>
+                            {(caseResults?.data || []).map((item) => <SelectItem key={item.id} value={item.code}>{item.name}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      )} />
+                      {errors.case_result && <p className="text-xs text-destructive">{errors.case_result.message}</p>}
+                    </div>
+
+                    {selectedCaseResult === 'OTHER' && (
+                      <div className="space-y-2">
+                        <Label className="text-sm font-semibold">Case Result Detail</Label>
+                        <Textarea className="min-h-22.5 rounded-xl resize-none" {...register('case_result_detail')} />
+                        {errors.case_result_detail && <p className="text-xs text-destructive">{errors.case_result_detail.message}</p>}
+                      </div>
+                    )}
+
+                    {[['recommend_action_sc', 'Recommendation Action to SC', actionSC?.data || []], ['recommend_action_pos', 'Recommendation Action to POS', actionPOS?.data || []], ['recommend_collection_action', 'Recommend Action to Collection', collectionActions?.data || []], ['evidence_check', 'Evidence Check', evidenceChecks?.data || []]]
+                      .map(([name, label, list]) => (
+                        <div key={name as string} className="space-y-2">
+                          <Label className="text-sm font-semibold">{label as string}</Label>
+                          <Controller
+                            name={name as 'recommend_action_sc' | 'recommend_action_pos' | 'recommend_collection_action' | 'evidence_check'}
+                            control={control}
+                            render={({ field }) => (
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <SelectTrigger><SelectValue placeholder={`Select ${String(label).toLowerCase()}`} /></SelectTrigger>
+                                <SelectContent>
+                                  {(list as Array<{ id: string; code: string; name: string }>).map((item) => <SelectItem key={item.id} value={item.code}>{item.name}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                            )}
+                          />
+                        </div>
+                      ))}
+                  </>
                 )}
 
                 <div className="space-y-2">
@@ -434,27 +495,8 @@ export default function LeadReviewDetailPage() {
                   {errors.case_summary && <p className="text-xs text-destructive">{errors.case_summary.message}</p>}
                 </div>
 
-                {[['recommend_action_sc', 'Recommendation Action to SC', actionSC?.data || []], ['recommend_action_pos', 'Recommendation Action to POS', actionPOS?.data || []], ['recommend_collection_action', 'Recommend Action to Collection', collectionActions?.data || []], ['evidence_check', 'Evidence Check', evidenceChecks?.data || []]]
-                  .map(([name, label, list]) => (
-                    <div key={name as string} className="space-y-2">
-                      <Label className="text-sm font-semibold">{label as string}</Label>
-                      <Controller
-                        name={name as 'recommend_action_sc' | 'recommend_action_pos' | 'recommend_collection_action' | 'evidence_check'}
-                        control={control}
-                        render={({ field }) => (
-                          <Select onValueChange={field.onChange} value={field.value}>
-                            <SelectTrigger><SelectValue placeholder={`Select ${String(label).toLowerCase()}`} /></SelectTrigger>
-                            <SelectContent>
-                              {(list as Array<{ id: string; code: string; name: string }>).map((item) => <SelectItem key={item.id} value={item.code}>{item.name}</SelectItem>)}
-                            </SelectContent>
-                          </Select>
-                        )}
-                      />
-                    </div>
-                  ))}
-
                 <div className="space-y-2">
-                  <Label className="text-sm font-semibold">Remark</Label>
+                  <Label className="text-sm font-semibold">Reviewer Note</Label>
                   <Textarea className="min-h-27.5 rounded-xl resize-none" {...register('remark')} />
                   {errors.remark && <p className="text-xs text-destructive">{errors.remark.message}</p>}
                 </div>

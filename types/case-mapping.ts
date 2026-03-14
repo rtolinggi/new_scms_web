@@ -18,10 +18,33 @@ export interface CaseMapping {
   status: MappingStatus;
   submitted_at?: string;
   reviewed_by?: string;
+  reviewed_by_name?: string;
   reviewed_at?: string;
   review_remark?: string;
   created_at: string;
   items?: CaseMappingItem[];
+}
+
+
+export interface MappingItemEnriched {
+  id: string;
+  mapping_id: string;
+  raw_task_id: string;
+  task_id?: string;
+  created_case_id?: string;
+  user_id?: string;
+  listing_id?: string;
+  case_type?: string;
+  case_label?: string;
+  case_level?: string;
+  home_address?: string;
+  created_at: string;
+}
+
+export interface MappingItemsEnrichedResponse {
+  success: boolean;
+  data: MappingItemEnriched[];
+  message?: string;
 }
 
 export interface CaseMappingListResponse {
@@ -155,4 +178,17 @@ export interface AvailableTaskDetailResponse {
   success: boolean;
   message?: string;
   data: AvailableTask;
+}
+
+
+export interface AvailableTaskFilterOptions {
+  areas: string[];
+  case_types: string[];
+  case_levels: string[];
+}
+
+export interface AvailableTaskFilterOptionsResponse {
+  success: boolean;
+  message?: string;
+  data: AvailableTaskFilterOptions;
 }

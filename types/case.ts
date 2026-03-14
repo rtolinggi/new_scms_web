@@ -29,6 +29,7 @@ export interface CaseItem {
     has_completed_visit?: boolean;
     report_status?: ReportStatusSummary | null;
     report_id?: string | null;
+    latest_return_remark?: string | null;
 }
 
 export interface CaseListResponse {

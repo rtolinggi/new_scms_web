@@ -70,14 +70,14 @@ export interface SubmitLeadReviewRequest {
     fraud: boolean;
     sc_violation: boolean;
     pos_violation: boolean;
-    case_result: string;
+    case_result?: string;
     case_result_detail?: string;
     case_summary: string;
-    recommend_action_sc: string;
-    recommend_action_pos: string;
+    recommend_action_sc?: string;
+    recommend_action_pos?: string;
     recommend_special_investigation: boolean;
-    recommend_collection_action: string;
-    evidence_check: string;
+    recommend_collection_action?: string;
+    evidence_check?: string;
     review_result: 'APPROVED' | 'RETURNED_TO_INVESTIGATOR';
     remark: string;
 }

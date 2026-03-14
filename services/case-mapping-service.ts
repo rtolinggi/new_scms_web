@@ -10,6 +10,8 @@ import type {
     AvailableTaskListResponse,
     AvailableTaskDetailResponse,
     MyMappingListResponse,
+    AvailableTaskFilterOptionsResponse,
+    MappingItemsEnrichedResponse,
 } from '@/types/case-mapping';
 
 export const caseMappingService = {
@@ -26,6 +28,11 @@ export const caseMappingService = {
 
     getMappingDetail: async (id: string): Promise<CaseMappingDetailResponse> => {
         const response = await api.get<CaseMappingDetailResponse>(`/case-mappings/${id}`);
+        return response.data;
+    },
+
+    getMappingItemsEnriched: async (id: string): Promise<MappingItemsEnrichedResponse> => {
+        const response = await api.get<MappingItemsEnrichedResponse>(`/case-mappings/${id}/items-enriched`);
         return response.data;
     },
 
@@ -47,6 +54,7 @@ export const caseMappingService = {
     getAvailableTasks: async (filters?: {
         page?: number;
         limit?: number;
+        area?: string;
         province?: string;
         case_type?: string;
         case_level?: string;
@@ -55,6 +63,7 @@ export const caseMappingService = {
 
         if (filters?.page) params.append('page', filters.page.toString());
         if (filters?.limit) params.append('limit', filters.limit.toString());
+        if (filters?.area) params.append('area', filters.area);
         if (filters?.province) params.append('province', filters.province);
         if (filters?.case_type) params.append('case_type', filters.case_type);
         if (filters?.case_level) params.append('case_level', filters.case_level);
@@ -66,6 +75,11 @@ export const caseMappingService = {
 
     getAvailableTaskDetail: async (id: string): Promise<AvailableTaskDetailResponse> => {
         const response = await api.get<AvailableTaskDetailResponse>(`/bi-tasks/available/${id}`);
+        return response.data;
+    },
+
+    getAvailableTaskFilterOptions: async (): Promise<AvailableTaskFilterOptionsResponse> => {
+        const response = await api.get<AvailableTaskFilterOptionsResponse>('/bi-tasks/available/filter-options');
         return response.data;
     },
 

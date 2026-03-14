@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ColumnDef, PaginationState } from '@tanstack/react-table';
-import { ArrowRight, Filter } from 'lucide-react';
+import { ArrowRight, Filter, Info } from 'lucide-react';
 import Link from 'next/link';
 
 import { caseService, CaseFilters } from '@/services/case-service';
@@ -40,6 +40,7 @@ function getActionConfig(
         canVisitPlan: boolean;
         canCreateReport: boolean;
         canReadReport: boolean;
+        canUpdateReport: boolean;
         canReadCase: boolean;
     }
 ): ActionConfig {
@@ -103,6 +104,30 @@ function getActionConfig(
         };
     }
 
+    if (caseItem.status === 'RETURNED_TO_INVESTIGATOR') {
+        if (caseItem.report_id) {
+            const enabled = permissions.canUpdateReport;
+            return {
+                label: 'Update Report',
+                href: `/dashboard/investigation-reports/${caseItem.report_id}`,
+                enabled,
+                reason: enabled
+                    ? 'Report dikembalikan oleh Lead Security. Perbaiki lalu submit ulang report.'
+                    : 'Kamu belum punya permission untuk update Investigation Report.',
+            };
+        }
+
+        const enabled = permissions.canReadCase;
+        return {
+            label: 'View Detail',
+            href: `/dashboard/review-history/${caseItem.id}`,
+            enabled,
+            reason: enabled
+                ? 'Case returned tetapi report tidak ditemukan. Cek detail case terlebih dahulu.'
+                : 'Kamu belum punya permission untuk membaca detail case.',
+        };
+    }
+
     const enabled = permissions.canReadCase;
     return {
         label: 'View Detail',
@@ -124,6 +149,7 @@ export default function CasesPage() {
             canVisitPlan: hasPermission('visit.create') || hasPermission('visit.update'),
             canCreateReport: hasPermission('investigation.create'),
             canReadReport: hasPermission('investigation.read'),
+            canUpdateReport: hasPermission('investigation.update'),
             canReadCase: hasPermission('case.read'),
         }),
         [hasPermission]
@@ -187,7 +213,30 @@ export default function CasesPage() {
                 accessorKey: 'status',
                 header: 'Status',
                 meta: { headerClassName: 'w-[140px]', cellClassName: 'w-[140px]' },
-                cell: ({ row }) => <StatusBadge status={row.original.status} />,
+                cell: ({ row }) => {
+                    const isReturned = row.original.status === 'RETURNED_TO_INVESTIGATOR';
+                    const returnRemark = row.original.latest_return_remark?.trim() || 'No return note';
+
+                    return (
+                        <div className="flex items-center gap-2">
+                            <StatusBadge status={row.original.status} />
+                            {isReturned && (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button
+                                            type="button"
+                                            className="inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground transition hover:text-foreground"
+                                            aria-label="View return reason"
+                                        >
+                                            <Info className="h-4 w-4" />
+                                        </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent className="max-w-xs">{returnRemark}</TooltipContent>
+                                </Tooltip>
+                            )}
+                        </div>
+                    );
+                },
             },
             {
                 id: 'visit_status',
